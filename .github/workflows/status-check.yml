@@ -3,7 +3,13 @@ name: Provider Health Check & Status
 on:
   schedule:
     - cron: '14,44 * * * *'  # Runs every 30 mins at off-peak minutes (14 and 44) to prevent GitHub cron dropping
-  workflow_dispatch:        # Allows manual trigger anytime
+  workflow_dispatch:
+    inputs:
+      chromium_route:
+        description: Network for Anime3rb and Anime Slayer
+        type: choice
+        options: [warp, direct]
+        default: warp
 
 concurrency: provider-status
 
@@ -49,6 +55,7 @@ jobs:
         env:
           ANI_HEALTH_BROWSER: '1'
           ANI_HEALTH_CHROMIUM: '1'
+          ANI_CHROMIUM_ROUTE: ${{ inputs.chromium_route || 'warp' }}
           ANI_HEALTH_PROXY: ${{ steps.warp.outputs.proxy }}
         run: |
           git fetch origin status-data

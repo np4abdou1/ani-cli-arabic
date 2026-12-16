@@ -53,6 +53,14 @@ def history(previous, status, now):
 def provider_network(pid):
     """Stardima uses requests for both discovery and playback. Scope its proxy to one check."""
     proxy = os.environ.get("ANI_HEALTH_PROXY")
+    if (proxy and pid in ("anime3rb", "anime_slayer")
+            and os.environ.get("ANI_CHROMIUM_ROUTE") == "direct"):
+        del os.environ["ANI_HEALTH_PROXY"]
+        try:
+            yield
+        finally:
+            os.environ["ANI_HEALTH_PROXY"] = proxy
+        return
     if not proxy or pid not in ("stardima", "stardima_kids"):
         yield
         return

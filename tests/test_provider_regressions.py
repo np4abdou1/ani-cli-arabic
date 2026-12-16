@@ -161,3 +161,15 @@ def test_chromium_scopes_catalog_requests_and_encodes_parameters():
             client.get("https://example.org/video")
             other.assert_called_once()
         assert page.goto.call_count == 1
+
+
+def test_chromium_direct_comparison_keeps_other_providers_on_warp(monkeypatch):
+    import os
+    proxy = "socks5h://127.0.0.1:40000"
+    monkeypatch.setenv("ANI_HEALTH_PROXY", proxy)
+    monkeypatch.setenv("ANI_CHROMIUM_ROUTE", "direct")
+    for pid in ("anime3rb", "anime_slayer"):
+        with health.provider_network(pid):
+            assert "ANI_HEALTH_PROXY" not in os.environ
+    with health.provider_network("hianime"):
+        assert os.environ["ANI_HEALTH_PROXY"] == proxy
