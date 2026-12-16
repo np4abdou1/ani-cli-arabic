@@ -1,4 +1,6 @@
 """Check a known series, episode one and each advertised media option."""
+import os
+import argparse
 import json
 import sys
 import time
@@ -10,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.providers import ProviderManager
 from src.media import probe
+from src import check_transport
 from src.search import resolve
 
 LANGUAGE = {"hianime": "English", "stardima": "Arabic dub", "stardima_kids": "Arabic dub"}
@@ -56,10 +59,14 @@ def check_provider(config, previous):
                   stream_verified=False, tested_title="", tested_episode="",
                   is_runner_challenge=False, search_verified=False, episode_count=0)
 
+    browser = check_transport.enabled() and pid in ("anime3rb", "anime_slayer", "hianime")
+    result["route"] = "WARP" if browser and os.environ.get("ANI_HEALTH_PROXY") else "direct"
+    result["transport"] = "curl_cffi Chrome" if browser else "provider default"
+
     def finish(status, message):
         now = datetime.now(timezone.utc)
         days, ratio = history(previous, status, now)
-        result.update(status=status, status_label=status.title(), message=message,
+        result.update(checked_at=now.isoformat(), status=status, status_label=status.title(), message=message,
                       diagnostic_note=message, total_latency_ms=elapsed(start),
                       history=days, uptime_30d_pct=ratio,
                       last_success=now.isoformat() if status == "operational" else previous.get("last_success"))
@@ -67,13 +74,27 @@ def check_provider(config, previous):
 
     try:
         provider = ProviderManager.get_provider(pid)
-        hits = provider.search_anime(query)
-        result.update(search_latency_ms=elapsed(start), results_count=len(hits))
-        if not hits:
-            return finish("unknown", "Search returned no results. Playback was not tested.")
-        title = resolve(query, hits)
+        # Test a second exact series if the first search is empty or ambiguous.
+        alternate = "looney tunes cartoons" if pid == "stardima_kids" else "one piece"
+        result["search_attempts"] = []
+        title = None
+        for term in (query, alternate):
+            hits = provider.search_anime(term)
+            title = resolve(term, hits)
+            api = getattr(provider, "api", provider)
+            error = getattr(api, "search_error", None)
+            error = error if isinstance(error, str) and not hits else None
+            result["search_attempts"].append(dict(query=term, count=len(hits), error=error))
+            result.update(search_latency_ms=elapsed(start), results_count=len(hits), query=term)
+            if title:
+                break
+            if error in ("HTTP 401", "HTTP 403", "HTTP 429"):
+                return finish("blocked", f"Search denied ({error}). Playback untested.")
         if not title:
-            return finish("degraded", "No unique exact match for the sample title.")
+            if any(a["count"] for a in result["search_attempts"]):
+                return finish("degraded", "Neither sample returned a unique exact match.")
+            reason = error or "no matching results"
+            return finish("unknown", f"Search inconclusive ({reason}). Playback untested.")
         result.update(tested_title=title.title_en, search_verified=True)
         episodes = provider.get_episodes(title.id)
         result["episode_count"] = len(episodes)
@@ -91,13 +112,25 @@ def check_provider(config, previous):
         t = time.monotonic()
         for q in options:
             url = q.direct_url or (data.get("CurrentEpisode") or {}).get(q.server_key)
-            state = probe(url, q.headers)
+            if browser:
+                if pid == "anime3rb":
+                    session = provider.api._get_session()
+                elif pid == "anime_slayer":
+                    session = provider._get_session()
+                else:
+                    session = provider.session
+                state = probe(url, q.headers, session=session)
+            else:
+                state = probe(url, q.headers)
             result["checks"].append(dict(name=q.name, result=state))
             result["verified_count"] += int(state == "verified")
         count = result["verified_count"]
         result.update(cdn_latency_ms=elapsed(t), stream_verified=count > 0)
         if count == 0 and all(c["result"] in ("HTTP 403", "HTTP 429") for c in result["checks"]):
             return finish("blocked", "Media requests denied from this runner.")
+        if count == 0 and all(c["result"] in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "SSLError", "Timeout", "ProxyError")
+                              for c in result["checks"]):
+            return finish("unknown", "The checker could not reach the media server.")
         if count == 0 and previous.get("status") in ("degraded", "outage") and previous.get("checks") and previous.get("verified_count") == 0:
             return finish("outage", "No verified media in consecutive checks.")
         return finish("operational" if count == len(options) else "degraded",
@@ -107,19 +140,23 @@ def check_provider(config, previous):
 
 
 def main():
-    target = ROOT / "status.json"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=ROOT / "status.json")
+    parser.add_argument("--source", choices=["github", "local"], default="local")
+    args = parser.parse_args()
+    target = args.output
     previous = json.loads(target.read_text(encoding="utf8")) if target.exists() else {}
     old = {p["id"]: p for p in previous.get("providers", [])} if previous.get("schema") == 2 else {}
     results = []
     for config in PROVIDERS_TO_TEST:
         r = check_provider(config, old.get(config["id"], {}))
-        print(r["id"], r["status"], r["message"], flush=True)
+        print(r["id"], r["route"], r["status"], r["message"], flush=True)
         results.append(r)
     states = {r["status"] for r in results}
     status = ("operational" if states == {"operational"} else
               "major_outage" if "outage" in states else
               "unknown" if states <= {"unknown", "blocked"} else "degraded")
-    payload = dict(schema=2, status=status,
+    payload = dict(schema=2, source=args.source, status=status,
                    status_headline={"operational": "All sampled streams verified",
                                     "major_outage": "Repeated media failures",
                                     "unknown": "Checks unavailable",
@@ -127,7 +164,9 @@ def main():
                    status_description="One sample episode per provider.",
                    last_updated=datetime.now(timezone.utc).isoformat(),
                    check_interval_seconds=1800, providers_count=len(results), providers=results)
-    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+    temp = target.with_suffix(".tmp")
+    temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+    temp.replace(target)
 
 
 if __name__ == "__main__":

@@ -93,3 +93,29 @@ def test_all_providers_keep_separate_ids():
     hits, errors = search_all("naruto", m)
     assert [h[1] for h in hits] == ["a", "b"]
     assert not errors
+
+
+def test_denied_search_is_not_an_empty_catalog(monkeypatch):
+    p = Mock()
+    p.api.search_error = "HTTP 403"
+    p.search_anime.return_value = []
+    monkeypatch.setattr(ProviderManager, "get_provider", lambda pid: p)
+    result = health.check_provider(health.PROVIDERS_TO_TEST[0], {})
+    assert result["status"] == "blocked" and "403" in result["message"]
+    assert result["uptime_30d_pct"] is None
+    p.search_anime.assert_called_once_with("naruto")
+    p.get_episodes.assert_not_called()
+
+
+def test_secondary_title_must_pass_playback(monkeypatch):
+    p = Mock()
+    p.search_anime.side_effect = [[], [AnimeResult("22", "One Piece")]]
+    p.get_episodes.return_value = [Mock(number="1")]
+    p.get_streaming_servers.return_value = {"Qualities": [QualityOption("Auto", direct_url="https://example.org/v")]}
+    monkeypatch.setattr(ProviderManager, "get_provider", lambda pid: p)
+    monkeypatch.setattr(health, "probe", lambda url, headers: "verified")
+    result = health.check_provider(health.PROVIDERS_TO_TEST[0], {})
+    assert result["status"] == "operational"
+    assert result["tested_title"] == "One Piece"
+    assert len(result["search_attempts"]) == 2
+    p.get_episodes.assert_called_once_with("22")

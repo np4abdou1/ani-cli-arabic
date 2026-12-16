@@ -9,6 +9,7 @@ import base64
 import requests
 from typing import List, Optional, Dict, Any, Set
 from urllib.parse import quote_plus
+from .. import check_transport
 from ..search import relevant
 from .base import BaseAnimeProvider
 from ..models import AnimeResult, Episode, QualityOption
@@ -28,6 +29,9 @@ class HiAnimeProvider(BaseAnimeProvider):
     BASE_URL = "https://hianime.at"
 
     def __init__(self):
+        if check_transport.enabled():
+            self.session = check_transport.BrowserSession(timeout=10)
+            return
         self.session = requests.Session()
         adapter = requests.adapters.HTTPAdapter(pool_connections=25, pool_maxsize=25, max_retries=3)
         self.session.mount("https://", adapter)

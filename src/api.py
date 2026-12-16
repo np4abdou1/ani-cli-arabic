@@ -12,6 +12,7 @@ import ssl
 import threading
 import time
 from typing import Dict, List, Optional, Any, Tuple
+from . import check_transport
 from .search import ranked, relevant, arabic_title
 from urllib.parse import urljoin, urlparse
 from curl_cffi import requests
@@ -141,11 +142,12 @@ class AnimeAPI:
             if http_proxy or https_proxy:
                 proxies = {"http": http_proxy, "https": https_proxy}
             
-            self._local.session = requests.Session(
-                impersonate=DEFAULT_IMPERSONATE,
-                timeout=DEFAULT_TIMEOUT,
-                proxies=proxies
-            )
+            if check_transport.enabled():
+                self._local.session = check_transport.BrowserSession(timeout=DEFAULT_TIMEOUT)
+            else:
+                self._local.session = requests.Session(
+                    impersonate=DEFAULT_IMPERSONATE, timeout=DEFAULT_TIMEOUT, proxies=proxies
+                )
         
         # Ensure session on any thread has active Livewire cookies
         if self._lw_cookies:
@@ -171,6 +173,7 @@ class AnimeAPI:
             try:
                 r_home = s.get(BASE_URL, headers=DEFAULT_HEADERS, timeout=8)
                 if r_home.status_code != 200:
+                    self.search_error = f"HTTP {r_home.status_code}"
                     return None, None, {}, None
                 
                 # Extract CSRF token
@@ -220,6 +223,7 @@ class AnimeAPI:
         if not query:
             return []
 
+        self.search_error = None
         q_key = query.lower()
         with self._cache_lock:
             cached = self._search_cache.get(q_key)
@@ -267,6 +271,8 @@ class AnimeAPI:
                     if token and snapshot and target_url:
                         r_lw = _send_lw(query, snapshot, target_url, token)
 
+                if r_lw.status_code != 200:
+                    self.search_error = f"HTTP {r_lw.status_code}"
                 if r_lw.status_code == 200:
                     data = r_lw.json()
                     comp = data.get("components", [{}])[0]
@@ -304,6 +310,8 @@ class AnimeAPI:
         # 3. Direct HTML search fallback ONLY if results genuinely match the query
         try:
             r_fallback = s.get(f"{BASE_URL}/titles", params={"q": query}, headers=DEFAULT_HEADERS, timeout=6)
+            if r_fallback.status_code != 200:
+                self.search_error = f"HTTP {r_fallback.status_code}"
             if r_fallback.status_code == 200:
                 raw_items = self._parse_search_html(r_fallback.text)
                 matched_items = ranked(query, raw_items)
@@ -311,8 +319,8 @@ class AnimeAPI:
                     with self._cache_lock:
                         self._search_cache[q_key] = (time.monotonic() + 600, matched_items)
                     return matched_items
-        except Exception:
-            pass
+        except Exception as exc:
+            self.search_error = type(exc).__name__
 
         return []
 

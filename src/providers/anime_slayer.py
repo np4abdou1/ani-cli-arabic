@@ -24,6 +24,7 @@ except ImportError:
 from curl_cffi import requests
 import time
 from decimal import Decimal, InvalidOperation
+from .. import check_transport
 from ..search import relevant, resolve
 from .base import BaseAnimeProvider
 from ..models import AnimeResult, Episode, QualityOption
@@ -106,10 +107,10 @@ class AnimeSlayerProvider(BaseAnimeProvider):
 
     def _get_session(self) -> requests.Session:
         if not hasattr(self._local, "session") or self._local.session is None:
-            self._local.session = requests.Session(
-                impersonate="chrome120",
-                timeout=12
-            )
+            if check_transport.enabled():
+                self._local.session = check_transport.BrowserSession(timeout=12)
+            else:
+                self._local.session = requests.Session(impersonate="chrome120", timeout=12)
         return self._local.session
 
     def _api_get(self, endpoint: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
@@ -121,7 +122,11 @@ class AnimeSlayerProvider(BaseAnimeProvider):
             logger.log_request("GET", url, params=params, status_code=r.status_code, duration=time.time() - t0)
             if r.status_code == 200:
                 return r.json()
+            if endpoint == "animes/get-published-animes":
+                self.search_error = f"HTTP {r.status_code}"
         except Exception as e:
+            if endpoint == "animes/get-published-animes":
+                self.search_error = type(e).__name__
             logger.log_request("GET", url, params=params, duration=time.time() - t0, error=e)
         return None
 
@@ -158,6 +163,7 @@ class AnimeSlayerProvider(BaseAnimeProvider):
         if not query:
             return []
 
+        self.search_error = None
         payload = {"list_type": "anime_list", "anime_name": query, "limit": 30}
         data = self._api_get("animes/get-published-animes", params={"json": json.dumps(payload)})
         return self._parse_results(data)

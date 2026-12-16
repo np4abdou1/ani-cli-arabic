@@ -5,12 +5,15 @@ on:
     - cron: '14,44 * * * *'  # Runs every 30 mins at off-peak minutes (14 and 44) to prevent GitHub cron dropping
   workflow_dispatch:        # Allows manual trigger anytime
 
+concurrency: provider-status
+
 permissions:
   contents: write
 
 jobs:
   check-providers:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -25,13 +28,22 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt "curl-cffi>=0.17,<0.18"
+
+      - name: Verify Cloudflare WARP in proxy mode
+        id: warp
+        continue-on-error: true
+        timeout-minutes: 4
+        run: bash scripts/setup_warp.sh
 
       - name: Restore observed history and check providers
+        env:
+          ANI_HEALTH_BROWSER: '1'
+          ANI_HEALTH_PROXY: ${{ steps.warp.outputs.proxy }}
         run: |
           git fetch origin status-data
           git show FETCH_HEAD:status.json > status.json
-          python scripts/check_providers.py
+          python scripts/check_providers.py --source github
 
       - name: Publish measured status
         run: |
