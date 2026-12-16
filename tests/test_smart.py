@@ -272,7 +272,7 @@ class TestNativeDownloader:
             calls.append((url, headers))
             return download_ok(url)
 
-        with patch.object(StreamDownloader, "download", fake_download):
+        with patch.object(StreamDownloader, "download", fake_download), patch("src.media.probe", return_value="verified"):
             results = execute_batch_download(api, anime, episodes, config, console)
         console.file.close()
         return results, api, calls, (Path(tmpdir) / "console.log").read_text(encoding="utf-8")
@@ -407,10 +407,10 @@ class TestCliSettingsParityAndUtils:
 class TestEdgeCasesAndBoundaryConditions:
     """Verifies edge cases, fallback paths, and boundary conditions."""
 
-    def test_provider_manager_fallback_on_invalid_id(self):
-        prov = ProviderManager.get_provider("completely_invalid_provider_name_xyz")
-        assert prov is not None
-        assert prov.id == "anime3rb"
+    def test_provider_manager_rejects_invalid_id(self):
+        import pytest
+        with pytest.raises(ValueError, match="Unknown provider"):
+            ProviderManager.get_provider("completely_invalid_provider_name_xyz")
 
     def test_provider_manager_set_active_and_retrieve(self):
         original = ProviderManager.get_active_provider_id()
@@ -472,8 +472,8 @@ class TestEdgeCasesAndBoundaryConditions:
         from src.utils import get_key, get_home_input_event
 
         # 1. Verify get_key and get_home_input_event parse tab and backtab
-        with mock.patch('sys.stdin.fileno', return_value=0):
-            with mock.patch('select.select', return_value=([0], [], [])):
+        with mock.patch('platform.system', return_value='Linux'), mock.patch('sys.stdin.fileno', return_value=0):
+            with mock.patch('src.utils.select', __import__('select'), create=True), mock.patch('select.select', return_value=([0], [], [])):
                 with mock.patch('os.read', return_value=b'\t'):
                     assert get_key() == 'TAB'
                     assert get_home_input_event() == ('TAB', None)

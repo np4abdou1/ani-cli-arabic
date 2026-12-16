@@ -17,6 +17,7 @@ import threading
 import time
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from ..search import relevant
 from .base import BaseAnimeProvider
 from ..models import AnimeResult, Episode, QualityOption
 from ..logger import logger
@@ -375,6 +376,7 @@ class StardimaProvider(BaseAnimeProvider):
     # Browse / search
     # ------------------------------------------------------------------
 
+    @relevant
     def search_anime(self, query: str) -> List[AnimeResult]:
         self._refresh_settings()
         query = (query or "").strip()

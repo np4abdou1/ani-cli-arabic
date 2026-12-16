@@ -27,24 +27,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run provider health checks
+      - name: Restore observed history and check providers
         run: |
+          git fetch origin status-data
+          git show FETCH_HEAD:status.json > status.json
           python scripts/check_providers.py
 
-      - name: Publish to dedicated status-data branch (0 commits on main)
+      - name: Publish measured status
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action [Status Bot]"
-
-          # Copy generated status payload
-          cp status.json /tmp/status.json
-
-          # Switch to orphan branch status-data so main branch remains completely clean
-          git checkout --orphan status-data 2>/dev/null || git checkout status-data
-          git rm -rf . > /dev/null 2>&1 || true
-
-          # Keep only status.json on this branch
-          cp /tmp/status.json status.json
+          git config user.email "action@github.com"
+          git config user.name "GitHub Action [Status Bot]"
+          cp status.json "$RUNNER_TEMP/status.json"
+          git restore status.json
+          git switch --detach FETCH_HEAD
+          cp "$RUNNER_TEMP/status.json" status.json
           git add status.json
-          git commit -m "status: update data" --amend -m "status: update data" 2>/dev/null || git commit -m "status: update data"
-          git push -f origin status-data
+          git commit -m "status: update measurements"
+          git push origin HEAD:status-data

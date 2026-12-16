@@ -23,6 +23,8 @@ except ImportError:
 
 from curl_cffi import requests
 import time
+from decimal import Decimal, InvalidOperation
+from ..search import relevant, resolve
 from .base import BaseAnimeProvider
 from ..models import AnimeResult, Episode, QualityOption
 from ..config import POPULAR_STUDIOS_MAP
@@ -149,6 +151,7 @@ class AnimeSlayerProvider(BaseAnimeProvider):
             return ""
         return cleaned
 
+    @relevant
     def search_anime(self, query: str) -> List[AnimeResult]:
         """Search Anime Slayer catalog using the official published animes API."""
         query = query.strip()
@@ -170,22 +173,14 @@ class AnimeSlayerProvider(BaseAnimeProvider):
         if not aid.isdigit():
             clean_title = aid.replace("-", " ")
             search_hits = self.search_anime(clean_title)
-            if search_hits:
-                resolved_aid = search_hits[0].id
+            match = resolve(clean_title, search_hits)
+            if match and match.id.isdigit():
+                resolved_aid = match.id
                 details = self.get_anime_details(resolved_aid)
                 with self._cache_lock:
                     self._anime_cache[aid] = details
                 return details
-            # Fallback to Anime3rb
-            try:
-                from .manager import ProviderManager
-                details = ProviderManager.get_provider("anime3rb").get_anime_details(aid)
-                if details and details.thumbnail and details.title_en != aid:
-                    with self._cache_lock:
-                        self._anime_cache[aid] = details
-                    return details
-            except Exception:
-                pass
+            return AnimeResult(id=aid, title_en=clean_title)
 
         data = self._api_get("anime/get-anime-details", params={
             "anime_id": aid,
@@ -194,12 +189,7 @@ class AnimeSlayerProvider(BaseAnimeProvider):
         })
 
         if not data or "response" not in data:
-            # Fallback to Anime3rb
-            try:
-                from .manager import ProviderManager
-                return ProviderManager.get_provider("anime3rb").get_anime_details(aid)
-            except Exception:
-                return AnimeResult(id=aid, title_en=aid, thumbnail="")
+            return AnimeResult(id=aid, title_en=aid, thumbnail="")
 
         d = data["response"]
         title_ar = d.get("anime_name") or ""
@@ -221,18 +211,17 @@ class AnimeSlayerProvider(BaseAnimeProvider):
             episodes = []
             for it in eps_data:
                 ep_name = it.get("episode_name") or ""
-                num_raw = str(it.get("episode_number") or "1")
-                try:
-                    ep_num = int(float(num_raw))
-                except ValueError:
-                    ep_num = 1
-                
+                num_raw = str(it.get("episode_number", "")).strip()
+                if not re.fullmatch(r"\d+(?:\.\d+)?", num_raw):
+                    continue
+                value = Decimal(num_raw)
+                ep_num = int(value) if value == int(value) else float(value)
                 cleaned_title = self._clean_episode_title(ep_name, ep_num)
                 servers = it.get("episode_urls") or []
                 servers_json = json.dumps(servers)
                 
                 episodes.append(Episode(
-                    number=str(ep_num),
+                    number=num_raw,
                     display_num=ep_num,
                     title=cleaned_title,
                     url=servers_json,
@@ -266,38 +255,20 @@ class AnimeSlayerProvider(BaseAnimeProvider):
         if not aid.isdigit():
             clean_title = aid.replace("-", " ")
             search_hits = self.search_anime(clean_title)
-            if search_hits:
-                resolved_aid = search_hits[0].id
+            match = resolve(clean_title, search_hits)
+            if match and match.id.isdigit():
+                resolved_aid = match.id
                 eps = self.get_episodes(resolved_aid)
                 if eps:
                     with self._cache_lock:
                         self._episode_cache[aid] = eps
                     return eps
-            # Fallback to Anime3rb
-            try:
-                from .manager import ProviderManager
-                eps = ProviderManager.get_provider("anime3rb").get_episodes(aid)
-                if eps:
-                    with self._cache_lock:
-                        self._episode_cache[aid] = eps
-                    return eps
-            except Exception:
-                pass
+            return []
 
         self.get_anime_details(aid)
         with self._cache_lock:
             eps = self._episode_cache.get(aid, [])
 
-        # Fallback to Anime3rb if Slayer returned 0 eps
-        if not eps:
-            try:
-                from .manager import ProviderManager
-                eps = ProviderManager.get_provider("anime3rb").get_episodes(aid)
-                if eps:
-                    with self._cache_lock:
-                        self._episode_cache[aid] = eps
-            except Exception:
-                pass
         return eps
 
     def get_episode_streams(self, episode: Episode) -> List[QualityOption]:
@@ -395,18 +366,16 @@ class AnimeSlayerProvider(BaseAnimeProvider):
             return None
 
         # Find target episode matching episode_num
-        target_ep = None
         target_raw = str(episode_num).strip()
-        num_digits = re.search(r"\d+", target_raw)
-        target_int = int(num_digits.group(0)) if num_digits else 1
-
-        for ep in episodes:
-            if str(ep.number) == target_raw or str(ep.display_num) == target_raw or ep.display_num == target_int:
-                target_ep = ep
-                break
-
-        if not target_ep:
-            target_ep = episodes[0]
+        target_ep = next((ep for ep in episodes if str(ep.number) == target_raw), None)
+        if target_ep is None:
+            try:
+                number = Decimal(target_raw)
+                target_ep = next((ep for ep in episodes if Decimal(str(ep.number)) == number), None)
+            except InvalidOperation:
+                return None
+        if target_ep is None:
+            return None
 
         streams = self.get_episode_streams(target_ep)
         if not streams:
@@ -860,7 +829,9 @@ class AnimeSlayerProvider(BaseAnimeProvider):
                 ))
             # 4. OK.ru direct resolution
             elif "ok.ru" in link:
-                direct_link = self._extract_okru_direct(link) or link
+                direct_link = self._extract_okru_direct(link)
+                if not direct_link:
+                    continue
                 res = self._detect_resolution(direct_link, default="720p")
                 label = f"OK.ru > {res}"
                 if label in used_labels:

@@ -324,7 +324,11 @@ def resolve_episode_download_target(
             if not target and qualities:
                 target = qualities[0]
 
-            direct_url = getattr(target, "direct_url", None)
+            from .media import playable
+            target = playable(target, s_data, lambda: api.get_streaming_servers(anime_id, ep_num, anime_type))
+            if not target:
+                return None
+            direct_url = target.direct_url
             if not direct_url and isinstance(s_data, dict):
                 current_ep = s_data.get("CurrentEpisode", {})
                 direct_url = current_ep.get(getattr(target, "server_key", ""))

@@ -67,6 +67,10 @@ class AniCliArApp:
         if self.settings.get("debug_logging"):
             logger.enable()
         active_provider_id = self.settings.get("anime_provider") or "anime3rb"
+        if active_provider_id.lower() not in ProviderManager.get_provider_choices():
+            print(f"Unknown saved provider {active_provider_id!r}. Resetting to anime3rb.")
+            active_provider_id = "anime3rb"
+            self.settings.set("anime_provider", active_provider_id)
         self.provider = ProviderManager.get_provider(active_provider_id)
         self.api = self.provider
         ProviderManager.set_active_provider(active_provider_id)
@@ -84,6 +88,7 @@ class AniCliArApp:
             description="ani-cli-arabic: A CLI tool to browse and watch anime in Arabic.",
             formatter_class=argparse.RawTextHelpFormatter
         )
+        parser.add_argument('--all', action='store_true', help="List matching titles across all providers")
         parser.add_argument('-i', '--interactive', action='store_true', help="Force minimal interactive CLI mode")
         parser.add_argument('-p', '--provider', choices=ProviderManager.get_provider_choices(), help="Specify active anime provider (anime3rb, anime_slayer, anidb, stardima, stardima_kids)")
         parser.add_argument('-d', '--debug', action='store_true', help="Enable verbose debug logging to file and console")
@@ -94,10 +99,31 @@ class AniCliArApp:
         
         args = parser.parse_args()
         
+        if args.all:
+            from .search import search_all
+            if not args.query:
+                parser.error("--all requires a title")
+            hits, failures = search_all(" ".join(args.query), ProviderManager)
+            groups = {}
+            for _, pid, title in hits:
+                kind = (title.type or "SERIES").upper()
+                key = (title.title_en or title.title_ar, "SERIES" if kind == "TV" else kind)
+                groups.setdefault(key, []).append((pid, title))
+            for (name, kind), sources in groups.items():
+                print(f"{name} ({kind})")
+                for pid, title in sources:
+                    print(f"  [{pid}]  {title.language}  {title.id}")
+            for pid, error in failures:
+                print(f"{pid} unavailable ({error})", file=sys.stderr)
+            if not hits:
+                print("No matching titles returned.")
+            return
+
         if args.debug:
             logger.enable(console_mirror=True)
             logger.debug("APP", "CLI flag --debug specified, verbose console mirror enabled")
 
+        self.provider_override = args.provider
         if args.provider:
             self.provider = ProviderManager.get_provider(args.provider)
             self.api = self.provider
@@ -242,7 +268,7 @@ class AniCliArApp:
                 return "SWITCH_TO_CLI"
 
             # Always synchronize active provider directly from settings before home screen/actions
-            active_provider_id = self.settings.get("anime_provider") or "anime3rb"
+            active_provider_id = getattr(self, "provider_override", None) or self.settings.get("anime_provider") or "anime3rb"
             self.provider = ProviderManager.get_provider(active_provider_id)
             self.api = self.provider
             ProviderManager.set_active_provider(active_provider_id)
@@ -327,6 +353,7 @@ class AniCliArApp:
             elif action == "settings":
                 self.rpc.update_settings()
                 self.ui.settings_menu(self.settings)
+                self.provider_override = None
                 active_provider_id = self.settings.get("anime_provider") or "anime3rb"
                 self.provider = ProviderManager.get_provider(active_provider_id)
                 self.api = self.provider
@@ -363,7 +390,8 @@ class AniCliArApp:
                         variants.append(' '.join(words[:3]))
 
                     for alt_q in variants:
-                        results = self.api.search_anime(alt_q)
+                        from .search import ranked
+                        results = ranked(search_query, self.api.search_anime(alt_q))
                         if results:
                             break
 
@@ -1012,6 +1040,11 @@ class AniCliArApp:
             return None, None, None, "No suitable quality found for this episode."
 
         current_ep_data = server_data.get('CurrentEpisode', {}) if isinstance(server_data, dict) else {}
+        from .media import playable
+        selected_quality = playable(selected_quality, server_data, lambda: self.api.get_streaming_servers(
+            selected_anime.id, selected_ep.number, selected_anime.type))
+        if not selected_quality:
+            return None, None, None, "No verified media for this episode."
         direct_url = selected_quality.direct_url or current_ep_data.get(selected_quality.server_key)
         if not direct_url or not direct_url.startswith("http"):
             return None, None, None, "Failed to resolve direct video stream."
@@ -1117,7 +1150,14 @@ class AniCliArApp:
             return None
             
         idx, action = result
-        quality = available[idx]
+        from .media import playable
+        quality = playable(available[idx], server_data, lambda: self.api.get_streaming_servers(
+            selected_anime.id, selected_ep.number, selected_anime.type))
+        if not quality:
+            self.ui.render_message("Playback unavailable", "No verified media for this episode.", "error")
+            return None
+        if quality.name != available[idx].name:
+            self.ui.console.print(f"Selected link unavailable. Trying {quality.name}.")
         direct_url = getattr(quality, 'direct_url', '') or getattr(quality, 'url', '') or current_ep_data.get(getattr(quality, 'server_key', ''))
 
         audio_lang = getattr(quality, 'audio_lang', '') or ''

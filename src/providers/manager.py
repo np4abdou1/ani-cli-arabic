@@ -43,7 +43,7 @@ class ProviderManager:
         pid = (provider_id or cls._ACTIVE_ID).lower()
         
         if pid not in cls._PROVIDERS:
-            pid = "anime3rb"
+            raise ValueError(f"Unknown provider: {pid}")
 
         if pid not in cls._INSTANCES:
             provider_cls = cls._PROVIDERS[pid]
@@ -55,8 +55,9 @@ class ProviderManager:
     def set_active_provider(cls, provider_id: str):
         """Set the active default provider."""
         pid = provider_id.lower()
-        if pid in cls._PROVIDERS:
-            cls._ACTIVE_ID = pid
+        if pid not in cls._PROVIDERS:
+            raise ValueError(f"Unknown provider: {pid}")
+        cls._ACTIVE_ID = pid
 
     @classmethod
     def get_active_provider_id(cls) -> str:

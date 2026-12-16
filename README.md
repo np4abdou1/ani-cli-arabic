@@ -330,3 +330,10 @@ Licensed under the **GNU General Public License v3.0**. See the [LICENSE](LICENS
   </p>
 
 </div>
+
+
+### Search across providers
+
+Run `ani-cli-arabic --all "Naruto"` or `ani-cli-arabic --all "ناروتو"` to list matches with their source IDs. Use `ani-cli-arabic --provider animeify "Naruto"` to open a source. Matching uses normalized titles and a small curated multilingual alias list. Titles are grouped for display only. Episode IDs stay local to the selected source.
+
+Playback checks the selected media and tries other links for the same episode if validation fails. The scheduled check samples episode one from each provider. Unknown checks are excluded from measured success rates. Run `python -m pytest tests` for regression coverage or `python scripts/check_providers.py` for live checks.

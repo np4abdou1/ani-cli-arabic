@@ -1,0 +1,95 @@
+from datetime import datetime, timezone, timedelta
+from unittest.mock import Mock, patch
+
+import pytest
+
+from scripts import check_providers as health
+from src import media
+from src.models import AnimeResult, QualityOption
+from src.providers import ProviderManager, AnimeSlayerProvider
+from src.search import ranked, resolve, search_all
+
+
+@pytest.mark.parametrize("query,titles,expected", [
+    ("naruto", ["Boruto: Naruto Next Generations", "Naruto"], ["Naruto", "Boruto: Naruto Next Generations"]),
+    ("نَـارُوتُو", ["Daigunder", "Naruto"], ["Naruto"]),
+    ("death note", ["Death Parade", "Death Note", "Daigunder"], ["Death Note"]),
+    ("one piece", ["Transformers One", "One Piece"], ["One Piece"]),
+    ("tom and jerry", ["Bill and Tony", "Tom and Jerry Tales"], ["Tom and Jerry Tales"]),
+    ("naruto", ["Looney Tunes Cartoons", "Bartok the Magnificent"], []),
+])
+def test_relevance(query, titles, expected):
+    hits = [AnimeResult(str(i), name) for i, name in enumerate(titles)]
+    assert [a.title_en for a in ranked(query, hits + hits)] == expected
+
+
+def test_exact_or_no_automatic_resolution():
+    hits = [AnimeResult("2107", "Boruto: Naruto Next Generations"), AnimeResult("2010", "Naruto")]
+    assert resolve("naruto", hits).id == "2010"
+    assert resolve("naruto", hits[:1]) is None
+    assert resolve("naruto", hits + [AnimeResult("2", "Naruto")]) is None
+
+
+def test_slug_fractional_and_missing_episode():
+    p = AnimeSlayerProvider()
+    p.search_anime = Mock(return_value=[AnimeResult("2107", "Boruto"), AnimeResult("2010", "Naruto")])
+    p._api_get = Mock(return_value={"response": {"anime_name": "Naruto", "episodes": [
+        {"episode_number": n} for n in ("12", "12.5", "invalid", "0")
+    ]}})
+    assert p.get_anime_details("naruto").id == "2010"
+    assert [ep.number for ep in p.get_episodes("naruto")] == ["0", "12", "12.5"]
+    p.get_episode_streams = Mock(return_value=[])
+    assert p.get_streaming_servers("2010", "212") is None
+    p.get_episode_streams.assert_not_called()
+    p.get_streaming_servers("2010", "12.5")
+    assert p.get_episode_streams.call_args.args[0].number == "12.5"
+
+
+def test_empty_search_cannot_invent_success(monkeypatch):
+    p = Mock()
+    p.search_anime.return_value = []
+    monkeypatch.setattr(ProviderManager, "get_provider", lambda pid: p)
+    r = health.check_provider(health.PROVIDERS_TO_TEST[0], {"stream_verified": True})
+    assert r["status"] == "unknown"
+    assert not r["stream_verified"] and r["results_count"] == r["servers_count"] == 0
+    assert r["uptime_30d_pct"] is None
+    assert {p["id"] for p in health.PROVIDERS_TO_TEST} == {p["id"] for p in ProviderManager.list_providers()}
+
+
+def test_history_uses_only_conclusive_observations():
+    now = datetime.now(timezone.utc)
+    old = {}
+    for state in ("operational", "degraded", "unknown"):
+        old["history"], ratio = health.history(old, state, now)
+    assert ratio == 50
+    assert health.history(old, "unknown", now + timedelta(days=30))[1] is None
+
+
+def test_media_and_backup():
+    assert media.identify(b"<!DOCTYPE html>") is None
+    assert media.identify(b"\0\0\0 ftypisom") == "mp4"
+    a, b = [QualityOption(x, direct_url="https://example.org/" + x) for x in ("dead", "backup")]
+    with patch("src.media.probe", side_effect=["HTTP 404", "verified"]):
+        assert media.playable(a, {"Qualities": [a, b]}).name == "backup"
+
+
+def test_hls_must_reach_media():
+    def reply(data):
+        obj = Mock(status_code=200, url="https://example.org/main.m3u8")
+        obj.iter_content.return_value = iter([data])
+        obj.__enter__ = Mock(return_value=obj)
+        obj.__exit__ = Mock(return_value=False)
+        return obj
+    with patch("src.media.requests.get", side_effect=[
+            reply(b"#EXTM3U\nstream.ts\n"), reply(b"<html>login</html>")]) as get:
+        assert media.probe("https://example.org/main.m3u8") == "unrecognized media"
+        assert get.call_args.args[0] == "https://example.org/stream.ts"
+
+
+def test_all_providers_keep_separate_ids():
+    m = Mock()
+    m.list_providers.return_value = [{"id": "a"}, {"id": "b"}]
+    m.get_provider.return_value.search_anime.return_value = [AnimeResult("1", "Naruto")]
+    hits, errors = search_all("naruto", m)
+    assert [h[1] for h in hits] == ["a", "b"]
+    assert not errors

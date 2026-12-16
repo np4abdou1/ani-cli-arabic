@@ -214,7 +214,16 @@ class AniCliWrapper:
             if not selected_q:
                 selected_q = available[0]
 
-        direct_url = getattr(selected_q, 'direct_url', None)
+        from .media import playable
+        verified = playable(selected_q, server_data, lambda: self.api.get_streaming_servers(
+            anime.id, ep.number, getattr(anime, 'type', 'SERIES')))
+        if not verified:
+            self.console.print("[red]No verified media for this episode.[/red]")
+            return False
+        if verified.name != selected_q.name:
+            self.console.print(f"Selected link unavailable. Trying {verified.name}.")
+        selected_q = verified
+        direct_url = selected_q.direct_url
         if not direct_url and isinstance(server_data, dict):
             current_ep_data = server_data.get('CurrentEpisode', {})
             direct_url = current_ep_data.get(selected_q.server_key)
@@ -293,7 +302,16 @@ class AniCliWrapper:
                     selected_q = q
                     break
 
-        direct_url = getattr(selected_q, 'direct_url', None)
+        from .media import playable
+        verified = playable(selected_q, server_data, lambda: self.api.get_streaming_servers(
+            anime.id, ep.number, getattr(anime, 'type', 'SERIES')))
+        if not verified:
+            self.console.print("[red]No verified media for this episode.[/red]")
+            return False
+        if verified.name != selected_q.name:
+            self.console.print(f"Selected link unavailable. Trying {verified.name}.")
+        selected_q = verified
+        direct_url = selected_q.direct_url
         if not direct_url and isinstance(server_data, dict):
             current_ep_data = server_data.get('CurrentEpisode', {})
             direct_url = current_ep_data.get(selected_q.server_key)

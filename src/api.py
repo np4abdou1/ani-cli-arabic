@@ -12,6 +12,7 @@ import ssl
 import threading
 import time
 from typing import Dict, List, Optional, Any, Tuple
+from .search import ranked, relevant, arabic_title
 from urllib.parse import urljoin, urlparse
 from curl_cffi import requests
 from bs4 import BeautifulSoup
@@ -122,7 +123,7 @@ class AnimeAPI:
         self._local = threading.local()
         self._anime_cache: Dict[str, AnimeResult] = {}
         self._episodes_cache: Dict[str, List[Episode]] = {}
-        self._search_cache: Dict[str, List[AnimeResult]] = {}
+        self._search_cache: Dict[str, Tuple[float, List[AnimeResult]]] = {}
         self._lw_token: Optional[str] = None
         self._lw_snapshot: Optional[str] = None
         self._lw_update_uri: Optional[str] = None
@@ -161,7 +162,6 @@ class AnimeAPI:
 
     def _ensure_livewire_context(self, force_refresh: bool = False):
         import time
-        from urllib.parse import urljoin
         now = time.time()
         with self._cache_lock:
             if not force_refresh and self._lw_token and self._lw_snapshot and self._lw_update_uri and (now - self._lw_token_time < 1800):
@@ -213,6 +213,7 @@ class AnimeAPI:
                 return None, None, {}, None
 
     @retry_with_backoff()
+    @relevant
     def search_anime(self, query: str) -> List[AnimeResult]:
         """Search anime with sub-millisecond RAM caching and high-speed single-pass Livewire query."""
         query = query.strip()
@@ -221,8 +222,9 @@ class AnimeAPI:
 
         q_key = query.lower()
         with self._cache_lock:
-            if q_key in self._search_cache:
-                return self._search_cache[q_key]
+            cached = self._search_cache.get(q_key)
+            if cached and time.monotonic() < cached[0]:
+                return cached[1]
 
         token, snapshot, cookies, update_uri = self._ensure_livewire_context()
         s = self._get_session()
@@ -271,10 +273,10 @@ class AnimeAPI:
                     if "snapshot" in comp:
                         self._lw_snapshot = comp["snapshot"]
                     if "html" in comp.get("effects", {}):
-                        items = self._parse_search_html(comp["effects"]["html"])
+                        items = ranked(query, self._parse_search_html(comp["effects"]["html"]))
                         if items:
                             with self._cache_lock:
-                                self._search_cache[q_key] = items
+                                self._search_cache[q_key] = (time.monotonic() + 600, items)
                             return items
             except Exception:
                 pass
@@ -291,31 +293,23 @@ class AnimeAPI:
                             data = r_lw.json()
                             comp = data.get("components", [{}])[0]
                             if "html" in comp.get("effects", {}):
-                                items = self._parse_search_html(comp["effects"]["html"])
+                                items = ranked(query, self._parse_search_html(comp["effects"]["html"]))
                                 if items:
                                     with self._cache_lock:
-                                        self._search_cache[q_key] = items
+                                        self._search_cache[q_key] = (time.monotonic() + 600, items)
                                     return items
                     except Exception:
                         pass
 
         # 3. Direct HTML search fallback ONLY if results genuinely match the query
         try:
-            r_fallback = s.get(f"{BASE_URL}/titles?q={query}", headers=DEFAULT_HEADERS, timeout=6)
+            r_fallback = s.get(f"{BASE_URL}/titles", params={"q": query}, headers=DEFAULT_HEADERS, timeout=6)
             if r_fallback.status_code == 200:
                 raw_items = self._parse_search_html(r_fallback.text)
-                # Filter strictly by query keywords so we never return random catalog items
-                q_words = [w.lower() for w in re.split(r'\s+', query) if len(w) >= 2]
-                matched_items = [
-                    it for it in raw_items
-                    if any(
-                        qw in it.title_en.lower() or qw in (it.title_ar or "").lower() or qw in it.id.lower()
-                        for qw in q_words
-                    )
-                ]
+                matched_items = ranked(query, raw_items)
                 if matched_items:
                     with self._cache_lock:
-                        self._search_cache[q_key] = matched_items
+                        self._search_cache[q_key] = (time.monotonic() + 600, matched_items)
                     return matched_items
         except Exception:
             pass
@@ -346,7 +340,7 @@ class AnimeAPI:
 
             # Extract Arabic title if present in alt_title
             ar_segments = [seg.strip() for seg in alt_title.split('-') if re.search(r'[\u0600-\u06FF]', seg)]
-            title_ar = ar_segments[0] if ar_segments else title
+            title_ar = arabic_title(title, ar_segments[0] if ar_segments else title)
 
             # Poster
             img = card.find("img")

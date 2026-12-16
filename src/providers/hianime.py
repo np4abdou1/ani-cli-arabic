@@ -8,6 +8,8 @@ import json
 import base64
 import requests
 from typing import List, Optional, Dict, Any, Set
+from urllib.parse import quote_plus
+from ..search import relevant
 from .base import BaseAnimeProvider
 from ..models import AnimeResult, Episode, QualityOption
 from ..logger import logger
@@ -68,8 +70,9 @@ class HiAnimeProvider(BaseAnimeProvider):
             ))
         return results
 
+    @relevant
     def search_anime(self, query: str) -> List[AnimeResult]:
-        resp = self._get(f"{self.BASE_URL}/search?keyword={query}")
+        resp = self._get(f"{self.BASE_URL}/search?keyword={quote_plus(query)}")
         if not resp:
             return []
         # Exclude sidebar

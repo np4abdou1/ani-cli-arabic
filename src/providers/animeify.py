@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import List, Optional, Dict, Any
 import requests
 
+from ..search import relevant
 from .base import BaseAnimeProvider
 from ..models import AnimeResult, Episode, QualityOption
 from ..storage import atomic_write_json
@@ -241,6 +242,7 @@ class AnimeifyProvider(BaseAnimeProvider):
 
         return all_results[:limit]
 
+    @relevant
     def search_anime(self, query: str) -> List[AnimeResult]:
         """Search for anime by keyword or title."""
         if not query or not query.strip():
@@ -261,15 +263,10 @@ class AnimeifyProvider(BaseAnimeProvider):
         # Search by ID to fetch complete model
         results = self.get_anime_list(filter_type="SEARCH", filter_data=aid, limit=10)
         for r in results:
-            if r.id.lower() == aid.lower() or aid.lower() in r.id.lower():
+            if r.id.lower() == aid.lower():
                 with self._cache_lock:
                     self._anime_cache[aid] = r
                 return r
-
-        if results:
-            with self._cache_lock:
-                self._anime_cache[aid] = results[0]
-            return results[0]
 
         return AnimeResult(id=aid, title_en=aid, thumbnail="")
 
