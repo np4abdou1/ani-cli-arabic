@@ -1,1047 +1,283 @@
 {
-  "status": "operational",
-  "status_headline": "All Systems Operational",
-  "status_description": "All streaming, search, and CDN video delivery pipelines are responding with optimal latency.",
-  "last_updated": "2026-12-16T08:04:22.675669+00:00",
+  "schema": 2,
+  "status": "degraded",
+  "status_headline": "Some checks failed or are incomplete",
+  "status_description": "One sample episode per provider.",
+  "last_updated": "2026-12-16T14:17:03.268303+00:00",
   "check_interval_seconds": 1800,
-  "providers_count": 5,
+  "providers_count": 6,
   "providers": [
     {
       "id": "anime3rb",
       "name": "Anime3rb",
+      "query": "naruto",
       "category": "Anime",
-      "language": "Arabic (Sub)",
-      "status": "operational",
-      "status_label": "Operational",
-      "message": "Operational",
-      "search_latency_ms": 1682,
-      "stream_latency_ms": 2103,
-      "cdn_latency_ms": 546,
-      "total_latency_ms": 4331,
-      "results_count": 12,
-      "servers_count": 3,
-      "qualities": [
-        "1080p (1080p)",
-        "720p (720p)",
-        "480p (480p)"
-      ],
-      "tested_title": "Naruto",
-      "tested_episode": "Ep 1",
-      "stream_verified": true,
-      "is_runner_challenge": true,
-      "diagnostic_note": "Playback validated: 3 streams available (1080p (1080p), 720p (720p)). Residential & mobile connectivity confirmed.",
-      "uptime_30d_pct": 100.0,
-      "history": [
-        {
-          "date": "2026-10-07",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-08",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-09",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-10",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-11",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-12",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-13",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-14",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-15",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-17",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-18",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-19",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-20",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-21",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-22",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-23",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-24",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-25",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-26",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-27",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-28",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-29",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-30",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-31",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-01",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-02",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-03",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-04",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-12-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        }
-      ]
-    },
-    {
-      "id": "hianime",
-      "name": "HiAnime",
-      "category": "Anime",
-      "language": "English (Sub/Dub)",
-      "status": "operational",
-      "status_label": "Operational",
-      "message": "Operational",
-      "search_latency_ms": 791,
-      "stream_latency_ms": 1300,
-      "cdn_latency_ms": 107,
-      "total_latency_ms": 2198,
-      "results_count": 28,
-      "servers_count": 1,
-      "qualities": [
-        "Auto"
-      ],
-      "tested_title": "Naruto",
-      "tested_episode": "Ep 1",
+      "language": "Arabic sub",
+      "search_latency_ms": 121,
+      "stream_latency_ms": 0,
+      "cdn_latency_ms": 0,
+      "results_count": 0,
+      "servers_count": 0,
+      "verified_count": 0,
+      "qualities": [],
+      "checks": [],
       "stream_verified": false,
+      "tested_title": "",
+      "tested_episode": "",
       "is_runner_challenge": false,
-      "diagnostic_note": "Extracted 1 streams. CDN probe note: CDN returned HTTP 403",
-      "uptime_30d_pct": 100.0,
+      "search_verified": false,
+      "episode_count": 0,
+      "status": "unknown",
+      "status_label": "Unknown",
+      "message": "Search returned no results. Playback was not tested.",
+      "diagnostic_note": "Search returned no results. Playback was not tested.",
+      "total_latency_ms": 121,
       "history": [
         {
-          "date": "2026-10-07",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-08",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-09",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-10",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-11",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-12",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-13",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-14",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-15",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-17",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-18",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-19",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-20",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-21",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-22",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-23",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-24",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-25",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-26",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-27",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-28",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-29",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-30",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-31",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-01",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-02",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-03",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-04",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
           "date": "2026-12-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
+          "samples": 0,
+          "successes": 0,
+          "incidents": 0,
+          "unknown": 1,
+          "uptime_pct": null,
+          "status": "unknown"
         }
-      ]
-    },
-    {
-      "id": "stardima",
-      "name": "Stardima Anime",
-      "category": "Dubbed Anime",
-      "language": "Arabic (Dub)",
-      "status": "operational",
-      "status_label": "Operational",
-      "message": "Operational",
-      "search_latency_ms": 1339,
-      "stream_latency_ms": 1362,
-      "cdn_latency_ms": 546,
-      "total_latency_ms": 3247,
-      "results_count": 7,
-      "servers_count": 2,
-      "qualities": [
-        "480p • Backup",
-        "360p • Uqload"
       ],
-      "tested_title": "NARUTO Spin-Off: Rock Lee & His Ninja Pals",
-      "tested_episode": "Ep 1",
-      "stream_verified": true,
-      "is_runner_challenge": false,
-      "diagnostic_note": "Playback validated: 2 streams discovered (480p • Backup, 360p • Uqload). CDN delivery confirmed (HTTP 206).",
-      "uptime_30d_pct": 100.0,
-      "history": [
-        {
-          "date": "2026-10-07",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-08",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-09",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-10",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-11",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-12",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-13",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-14",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-15",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-17",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-18",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-19",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-20",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-21",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-22",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-23",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-24",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-25",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-26",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-27",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-28",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-29",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-30",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-31",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-01",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-02",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-03",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-04",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-12-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        }
-      ]
-    },
-    {
-      "id": "stardima_kids",
-      "name": "Stardima Kids",
-      "category": "Cartoons & Kids",
-      "language": "Arabic (Dub)",
-      "status": "operational",
-      "status_label": "Operational",
-      "message": "Operational",
-      "search_latency_ms": 433,
-      "stream_latency_ms": 1260,
-      "cdn_latency_ms": 456,
-      "total_latency_ms": 2149,
-      "results_count": 2,
-      "servers_count": 2,
-      "qualities": [
-        "720p • Backup",
-        "1080p • Uqload"
-      ],
-      "tested_title": "Looney Tunes Cartoons",
-      "tested_episode": "Ep 1",
-      "stream_verified": true,
-      "is_runner_challenge": false,
-      "diagnostic_note": "Playback validated: 2 streams discovered (720p • Backup, 1080p • Uqload). CDN delivery confirmed (HTTP 206).",
-      "uptime_30d_pct": 100.0,
-      "history": [
-        {
-          "date": "2026-10-07",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-08",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-09",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-10",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-11",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-12",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-13",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-14",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-15",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-17",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-18",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-19",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-20",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-21",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-22",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-23",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-24",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-25",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-26",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-27",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-28",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-29",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-30",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-31",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-01",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-02",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-03",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-04",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-12-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        }
-      ]
+      "uptime_30d_pct": null,
+      "last_success": null
     },
     {
       "id": "anime_slayer",
       "name": "Anime Slayer",
+      "query": "naruto",
       "category": "Anime",
-      "language": "Arabic (Sub)",
-      "status": "operational",
-      "status_label": "Operational",
-      "message": "Operational",
-      "search_latency_ms": 384,
-      "stream_latency_ms": 10151,
-      "cdn_latency_ms": 3444,
-      "total_latency_ms": 13979,
-      "results_count": 19,
-      "servers_count": 4,
-      "qualities": [
-        "CDN > 1080p",
-        "CDN > 720p",
-        "CDN > 480p",
-        "OK.ru > 720p"
-      ],
-      "tested_title": "Boruto: Naruto Next Generations",
-      "tested_episode": "Ep 1",
+      "language": "Arabic sub",
+      "search_latency_ms": 74,
+      "stream_latency_ms": 0,
+      "cdn_latency_ms": 0,
+      "results_count": 0,
+      "servers_count": 0,
+      "verified_count": 0,
+      "qualities": [],
+      "checks": [],
       "stream_verified": false,
-      "is_runner_challenge": true,
-      "diagnostic_note": "Playback validated: 4 streams available (CDN > 1080p, CDN > 720p). Residential & mobile connectivity confirmed.",
-      "uptime_30d_pct": 100.0,
+      "tested_title": "",
+      "tested_episode": "",
+      "is_runner_challenge": false,
+      "search_verified": false,
+      "episode_count": 0,
+      "status": "unknown",
+      "status_label": "Unknown",
+      "message": "Search returned no results. Playback was not tested.",
+      "diagnostic_note": "Search returned no results. Playback was not tested.",
+      "total_latency_ms": 74,
       "history": [
         {
-          "date": "2026-10-07",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
+          "date": "2026-12-16",
+          "samples": 0,
+          "successes": 0,
+          "incidents": 0,
+          "unknown": 1,
+          "uptime_pct": null,
+          "status": "unknown"
+        }
+      ],
+      "uptime_30d_pct": null,
+      "last_success": null
+    },
+    {
+      "id": "animeify",
+      "name": "Animeify",
+      "query": "naruto",
+      "category": "Anime",
+      "language": "Arabic sub",
+      "search_latency_ms": 1137,
+      "stream_latency_ms": 1335,
+      "cdn_latency_ms": 153,
+      "results_count": 17,
+      "servers_count": 1,
+      "verified_count": 1,
+      "qualities": [
+        "Mediafire > 720p (HD)"
+      ],
+      "checks": [
         {
-          "date": "2026-10-08",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-09",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-10",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-11",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-12",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-13",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-14",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-15",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-16",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-17",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-18",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-19",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-20",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-21",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-22",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-23",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-24",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-25",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-26",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-27",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-28",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-29",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-30",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-10-31",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-01",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-02",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-03",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
-        {
-          "date": "2026-11-04",
-          "status": "operational",
-          "uptime_pct": 100.0,
-          "incidents": 0
-        },
+          "name": "Mediafire > 720p (HD)",
+          "result": "verified"
+        }
+      ],
+      "stream_verified": true,
+      "tested_title": "Naruto",
+      "tested_episode": "Ep 1",
+      "is_runner_challenge": false,
+      "search_verified": true,
+      "episode_count": 220,
+      "status": "operational",
+      "status_label": "Operational",
+      "message": "1/1 media options verified.",
+      "diagnostic_note": "1/1 media options verified.",
+      "total_latency_ms": 2814,
+      "history": [
         {
           "date": "2026-12-16",
-          "status": "operational",
+          "samples": 1,
+          "successes": 1,
+          "incidents": 0,
+          "unknown": 0,
           "uptime_pct": 100.0,
-          "incidents": 0
+          "status": "operational"
         }
-      ]
+      ],
+      "uptime_30d_pct": 100.0,
+      "last_success": "2026-12-16T14:16:53.189430+00:00"
+    },
+    {
+      "id": "hianime",
+      "name": "HiAnime",
+      "query": "naruto",
+      "category": "Anime",
+      "language": "English",
+      "search_latency_ms": 735,
+      "stream_latency_ms": 950,
+      "cdn_latency_ms": 103,
+      "results_count": 28,
+      "servers_count": 1,
+      "verified_count": 0,
+      "qualities": [
+        "Auto"
+      ],
+      "checks": [
+        {
+          "name": "Auto",
+          "result": "HTTP 403"
+        }
+      ],
+      "stream_verified": false,
+      "tested_title": "Naruto",
+      "tested_episode": "Ep 1",
+      "is_runner_challenge": false,
+      "search_verified": true,
+      "episode_count": 220,
+      "status": "blocked",
+      "status_label": "Blocked",
+      "message": "Media requests denied from this runner.",
+      "diagnostic_note": "Media requests denied from this runner.",
+      "total_latency_ms": 2065,
+      "history": [
+        {
+          "date": "2026-12-16",
+          "samples": 0,
+          "successes": 0,
+          "incidents": 0,
+          "unknown": 1,
+          "uptime_pct": null,
+          "status": "unknown"
+        }
+      ],
+      "uptime_30d_pct": null,
+      "last_success": null
+    },
+    {
+      "id": "stardima",
+      "name": "Stardima Anime (Dub)",
+      "query": "naruto",
+      "category": "Anime",
+      "language": "Arabic dub",
+      "search_latency_ms": 1019,
+      "stream_latency_ms": 1024,
+      "cdn_latency_ms": 1472,
+      "results_count": 4,
+      "servers_count": 2,
+      "verified_count": 2,
+      "qualities": [
+        "720p • Backup",
+        "360p • Uqload"
+      ],
+      "checks": [
+        {
+          "name": "720p • Backup",
+          "result": "verified"
+        },
+        {
+          "name": "360p • Uqload",
+          "result": "verified"
+        }
+      ],
+      "stream_verified": true,
+      "tested_title": "Naruto",
+      "tested_episode": "Ep 1",
+      "is_runner_challenge": false,
+      "search_verified": true,
+      "episode_count": 220,
+      "status": "operational",
+      "status_label": "Operational",
+      "message": "2/2 media options verified.",
+      "diagnostic_note": "2/2 media options verified.",
+      "total_latency_ms": 4016,
+      "history": [
+        {
+          "date": "2026-12-16",
+          "samples": 1,
+          "successes": 1,
+          "incidents": 0,
+          "unknown": 0,
+          "uptime_pct": 100.0,
+          "status": "operational"
+        }
+      ],
+      "uptime_30d_pct": 100.0,
+      "last_success": "2026-12-16T14:16:59.270693+00:00"
+    },
+    {
+      "id": "stardima_kids",
+      "name": "Stardima Kids (Cartoon)",
+      "query": "tom and jerry tales",
+      "category": "Kids",
+      "language": "Arabic dub",
+      "search_latency_ms": 414,
+      "stream_latency_ms": 1086,
+      "cdn_latency_ms": 1468,
+      "results_count": 1,
+      "servers_count": 2,
+      "verified_count": 2,
+      "qualities": [
+        "720p • Backup",
+        "360p • Uqload"
+      ],
+      "checks": [
+        {
+          "name": "720p • Backup",
+          "result": "verified"
+        },
+        {
+          "name": "360p • Uqload",
+          "result": "verified"
+        }
+      ],
+      "stream_verified": true,
+      "tested_title": "Tom and Jerry Tales",
+      "tested_episode": "Ep 1",
+      "is_runner_challenge": false,
+      "search_verified": true,
+      "episode_count": 98,
+      "status": "operational",
+      "status_label": "Operational",
+      "message": "2/2 media options verified.",
+      "diagnostic_note": "2/2 media options verified.",
+      "total_latency_ms": 3998,
+      "history": [
+        {
+          "date": "2026-12-16",
+          "samples": 1,
+          "successes": 1,
+          "incidents": 0,
+          "unknown": 0,
+          "uptime_pct": 100.0,
+          "status": "operational"
+        }
+      ],
+      "uptime_30d_pct": 100.0,
+      "last_success": "2026-12-16T14:17:03.268248+00:00"
     }
   ]
 }
