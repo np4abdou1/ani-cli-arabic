@@ -20,7 +20,7 @@ def identify(data):
 
 def probe(url, headers=None, *, session=None):
     state = _probe(url, headers, session)
-    if state in ("ReadTimeout", "ConnectTimeout", "ConnectionError"):
+    if state in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "Timeout"):
         return _probe(url, headers, session)
     return state
 

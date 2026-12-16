@@ -36,6 +36,10 @@ jobs:
         timeout-minutes: 4
         run: bash scripts/setup_warp.sh
 
+      - name: Report unavailable proxy
+        if: steps.warp.outcome != 'success'
+        run: echo "::warning::WARP setup failed. All measurements will be labeled direct."
+
       - name: Restore observed history and check providers
         env:
           ANI_HEALTH_BROWSER: '1'
