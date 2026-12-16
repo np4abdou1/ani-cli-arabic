@@ -427,7 +427,9 @@ class StardimaClient:
     # -- low level ------------------------------------------------------
 
     def get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
+        self.last_error = None
         if not self._ensure_auth():
+            self.last_error = "provider setup failed"
             return None
         if not path.startswith("/"):
             path = "/" + path
@@ -437,17 +439,22 @@ class StardimaClient:
             try:
                 response = self.session.get(url, params=params, timeout=self.timeout)
             except requests.RequestException as exc:
+                self.last_error = type(exc).__name__
                 logger.debug("STARDIMA", f"GET {path} failed (attempt {attempt + 1}): {exc}")
                 time.sleep(0.4 * (attempt + 1))
                 continue
 
-            if response.status_code == 200:
+            from ..check_transport import denial
+            self.last_error = denial(response)
+            if response.status_code == 200 and not self.last_error:
                 try:
                     return response.json()
                 except ValueError:
+                    self.last_error = "invalid JSON"
                     logger.debug("STARDIMA", f"GET {path} returned non-JSON.")
                     return None
 
+            self.last_error = self.last_error or f"HTTP {response.status_code}"
             if response.status_code == 401 and attempt == 0:
                 logger.debug("STARDIMA", "API key rejected; refreshing auth.")
                 if self._ensure_auth(force_refresh=True):

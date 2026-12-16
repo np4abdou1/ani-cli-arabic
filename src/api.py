@@ -173,7 +173,7 @@ class AnimeAPI:
             try:
                 r_home = s.get(BASE_URL, headers=DEFAULT_HEADERS, timeout=8)
                 if r_home.status_code != 200:
-                    self.search_error = f"HTTP {r_home.status_code}"
+                    self.search_error = check_transport.denial(r_home) or f"HTTP {r_home.status_code}"
                     return None, None, {}, None
                 
                 # Extract CSRF token
@@ -231,6 +231,8 @@ class AnimeAPI:
                 return cached[1]
 
         token, snapshot, cookies, update_uri = self._ensure_livewire_context()
+        if self.search_error in ("HTTP 401", "HTTP 403", "HTTP 429", "Cloudflare challenge"):
+            return []
         s = self._get_session()
         if cookies:
             for k, v in cookies.items():
@@ -272,7 +274,9 @@ class AnimeAPI:
                         r_lw = _send_lw(query, snapshot, target_url, token)
 
                 if r_lw.status_code != 200:
-                    self.search_error = f"HTTP {r_lw.status_code}"
+                    self.search_error = check_transport.denial(r_lw) or f"HTTP {r_lw.status_code}"
+                    if check_transport.denial(r_lw):
+                        return []
                 if r_lw.status_code == 200:
                     data = r_lw.json()
                     comp = data.get("components", [{}])[0]
@@ -311,7 +315,7 @@ class AnimeAPI:
         try:
             r_fallback = s.get(f"{BASE_URL}/titles", params={"q": query}, headers=DEFAULT_HEADERS, timeout=6)
             if r_fallback.status_code != 200:
-                self.search_error = f"HTTP {r_fallback.status_code}"
+                self.search_error = check_transport.denial(r_fallback) or f"HTTP {r_fallback.status_code}"
             if r_fallback.status_code == 200:
                 raw_items = self._parse_search_html(r_fallback.text)
                 matched_items = ranked(query, raw_items)

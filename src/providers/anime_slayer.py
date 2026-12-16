@@ -123,7 +123,7 @@ class AnimeSlayerProvider(BaseAnimeProvider):
             if r.status_code == 200:
                 return r.json()
             if endpoint == "animes/get-published-animes":
-                self.search_error = f"HTTP {r.status_code}"
+                self.search_error = check_transport.denial(r) or f"HTTP {r.status_code}"
         except Exception as e:
             if endpoint == "animes/get-published-animes":
                 self.search_error = type(e).__name__

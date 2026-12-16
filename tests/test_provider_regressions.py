@@ -119,3 +119,18 @@ def test_secondary_title_must_pass_playback(monkeypatch):
     assert result["tested_title"] == "One Piece"
     assert len(result["search_attempts"]) == 2
     p.get_episodes.assert_called_once_with("22")
+
+
+def test_denial_requires_challenge_signal():
+    from src.check_transport import denial
+    assert denial(Mock(status_code=403, headers={"cf-ray": "abc"})) == "HTTP 403"
+    assert denial(Mock(status_code=403, headers={"cf-mitigated": "challenge"})) == "Cloudflare challenge"
+
+
+def test_proxy_scope_restored(monkeypatch):
+    import os
+    monkeypatch.setenv("ANI_HEALTH_PROXY", "socks5h://127.0.0.1:40000")
+    monkeypatch.setenv("HTTPS_PROXY", "original")
+    with health.provider_network("stardima"):
+        assert os.environ["HTTPS_PROXY"] == os.environ["ANI_HEALTH_PROXY"]
+    assert os.environ["HTTPS_PROXY"] == "original"

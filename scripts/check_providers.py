@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -48,7 +49,32 @@ def history(previous, status, now):
     return [days[k] for k in sorted(days)], ratio
 
 
+@contextmanager
+def provider_network(pid):
+    """Stardima uses requests for both discovery and playback. Scope its proxy to one check."""
+    proxy = os.environ.get("ANI_HEALTH_PROXY")
+    if not proxy or pid not in ("stardima", "stardima_kids"):
+        yield
+        return
+    keys = ("https_proxy", "http_proxy", "HTTPS_PROXY", "HTTP_PROXY")
+    old = {key: os.environ.get(key) for key in keys}
+    try:
+        os.environ.update(dict.fromkeys(keys, proxy))
+        yield
+    finally:
+        for key, value in old.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 def check_provider(config, previous):
+    with provider_network(config["id"]):
+        return _check_provider(config, previous)
+
+
+def _check_provider(config, previous):
     start = time.monotonic()
     pid, query = config["id"], config["query"]
     result = dict(id=pid, name=config["name"], query=query,
@@ -60,7 +86,7 @@ def check_provider(config, previous):
                   is_runner_challenge=False, search_verified=False, episode_count=0)
 
     browser = check_transport.enabled() and pid in ("anime3rb", "anime_slayer", "hianime")
-    result["route"] = "WARP" if browser and os.environ.get("ANI_HEALTH_PROXY") else "direct"
+    result["route"] = "WARP" if (browser or pid.startswith("stardima")) and os.environ.get("ANI_HEALTH_PROXY") else "direct"
     result["transport"] = "curl_cffi Chrome" if browser else "provider default"
 
     def finish(status, message):
@@ -83,11 +109,16 @@ def check_provider(config, previous):
             title = resolve(term, hits)
             api = getattr(provider, "api", provider)
             error = getattr(api, "search_error", None)
+            if pid.startswith("stardima"):
+                error = getattr(provider.client, "last_error", None)
             error = error if isinstance(error, str) and not hits else None
             result["search_attempts"].append(dict(query=term, count=len(hits), error=error))
             result.update(search_latency_ms=elapsed(start), results_count=len(hits), query=term)
             if title:
                 break
+            if error == "Cloudflare challenge":
+                result["is_runner_challenge"] = True
+                return finish("blocked", "Cloudflare challenged the search request. Playback untested.")
             if error in ("HTTP 401", "HTTP 403", "HTTP 429"):
                 return finish("blocked", f"Search denied ({error}). Playback untested.")
         if not title:
