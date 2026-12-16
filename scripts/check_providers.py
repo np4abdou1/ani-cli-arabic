@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -70,11 +70,11 @@ def provider_network(pid):
 
 
 def check_provider(config, previous):
-    with provider_network(config["id"]):
-        return _check_provider(config, previous)
+    with provider_network(config["id"]), ExitStack() as stack:
+        return _check_provider(config, previous, stack)
 
 
-def _check_provider(config, previous):
+def _check_provider(config, previous, stack):
     start = time.monotonic()
     pid, query = config["id"], config["query"]
     result = dict(id=pid, name=config["name"], query=query,
@@ -99,7 +99,12 @@ def _check_provider(config, previous):
         return result
 
     try:
-        provider = ProviderManager.get_provider(pid)
+        if os.getenv("ANI_HEALTH_CHROMIUM") == "1" and pid in ("anime3rb", "anime_slayer"):
+            from scripts.chromium_check import chromium_provider
+            result["transport"] = "Playwright Chromium"
+            provider = stack.enter_context(chromium_provider(pid))
+        else:
+            provider = ProviderManager.get_provider(pid)
         # Test a second exact series if the first search is empty or ambiguous.
         alternate = "looney tunes cartoons" if pid == "stardima_kids" else "one piece"
         result["search_attempts"] = []

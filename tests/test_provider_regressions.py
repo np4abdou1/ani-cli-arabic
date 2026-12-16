@@ -134,3 +134,30 @@ def test_proxy_scope_restored(monkeypatch):
     with health.provider_network("stardima"):
         assert os.environ["HTTPS_PROXY"] == os.environ["ANI_HEALTH_PROXY"]
     assert os.environ["HTTPS_PROXY"] == "original"
+
+
+def test_chromium_uses_original_denial_and_stops():
+    from scripts.chromium_check import ChromiumSession
+    page = Mock()
+    page.goto.return_value = Mock(status=403, headers={"cf-mitigated": "challenge"})
+    page.goto.return_value.text.return_value = "denied"
+    with ChromiumSession(page, "https://anime3rb.com") as client:
+        response = client.get("https://anime3rb.com/")
+        assert response.status_code == 403
+        assert client.get("https://anime3rb.com/titles") is response
+        assert page.goto.call_count == 1
+
+
+def test_chromium_scopes_catalog_requests_and_encodes_parameters():
+    from scripts.chromium_check import ChromiumSession
+    page = Mock()
+    page.goto.return_value = Mock(status=200, headers={"content-type": "application/json"})
+    page.goto.return_value.text.return_value = '{"response":[]}'
+    with ChromiumSession(page, "https://anslayer.com") as client:
+        result = client.get("https://anslayer.com/catalog", params={"q": "a & b"})
+        assert page.goto.call_args.args[0] == "https://anslayer.com/catalog?q=a+%26+b"
+        assert result.json() == {"response": []}
+        with patch("src.check_transport.BrowserSession.request") as other:
+            client.get("https://example.org/video")
+            other.assert_called_once()
+        assert page.goto.call_count == 1

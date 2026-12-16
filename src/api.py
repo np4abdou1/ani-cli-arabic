@@ -119,7 +119,7 @@ def retry_with_backoff(retries=3, initial_delay=0.4, backoff_factor=1.5):
 class AnimeAPI:
     """Core API provider connecting directly to Anime3rb with TLS fingerprinting."""
     
-    def __init__(self):
+    def __init__(self, *, prewarm=True):
         self._cache_lock = threading.Lock()
         self._local = threading.local()
         self._anime_cache: Dict[str, AnimeResult] = {}
@@ -132,7 +132,8 @@ class AnimeAPI:
         self._lw_token_time: float = 0
         
         # Pre-warm Livewire session & context in a background daemon thread
-        threading.Thread(target=self._prewarm_context, daemon=True).start()
+        if prewarm:
+            threading.Thread(target=self._prewarm_context, daemon=True).start()
 
     def _get_session(self) -> requests.Session:
         if not hasattr(self._local, "session") or self._local.session is None:
