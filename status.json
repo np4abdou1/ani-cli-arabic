@@ -4,7 +4,7 @@
   "status": "degraded",
   "status_headline": "Some checks failed or are incomplete",
   "status_description": "One sample episode per provider.",
-  "last_updated": "2026-12-24T16:31:29.789390+00:00",
+  "last_updated": "2026-12-24T21:35:53.845647+00:00",
   "check_interval_seconds": 1800,
   "providers_count": 6,
   "providers": [
@@ -14,7 +14,7 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 894,
+      "search_latency_ms": 712,
       "stream_latency_ms": 0,
       "cdn_latency_ms": 0,
       "results_count": 0,
@@ -37,12 +37,12 @@
           "error": "Cloudflare challenge"
         }
       ],
-      "checked_at": "2026-12-24T16:31:09.858522+00:00",
+      "checked_at": "2026-12-24T21:35:38.320058+00:00",
       "status": "blocked",
       "status_label": "Blocked",
       "message": "Cloudflare challenged the search request. Playback untested.",
       "diagnostic_note": "Cloudflare challenged the search request. Playback untested.",
-      "total_latency_ms": 894,
+      "total_latency_ms": 712,
       "history": [
         {
           "date": "2026-12-16",
@@ -121,7 +121,7 @@
           "samples": 0,
           "successes": 0,
           "incidents": 0,
-          "unknown": 3,
+          "unknown": 4,
           "uptime_pct": null,
           "status": "unknown"
         }
@@ -135,7 +135,7 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 1321,
+      "search_latency_ms": 577,
       "stream_latency_ms": 0,
       "cdn_latency_ms": 0,
       "results_count": 0,
@@ -158,12 +158,12 @@
           "error": "HTTP 403"
         }
       ],
-      "checked_at": "2026-12-24T16:31:11.248357+00:00",
+      "checked_at": "2026-12-24T21:35:38.967127+00:00",
       "status": "blocked",
       "status_label": "Blocked",
       "message": "Search denied (HTTP 403). Playback untested.",
       "diagnostic_note": "Search denied (HTTP 403). Playback untested.",
-      "total_latency_ms": 1321,
+      "total_latency_ms": 577,
       "history": [
         {
           "date": "2026-12-16",
@@ -242,7 +242,7 @@
           "samples": 0,
           "successes": 0,
           "incidents": 0,
-          "unknown": 3,
+          "unknown": 4,
           "uptime_pct": null,
           "status": "unknown"
         }
@@ -256,9 +256,9 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 1349,
-      "stream_latency_ms": 1373,
-      "cdn_latency_ms": 200,
+      "search_latency_ms": 1109,
+      "stream_latency_ms": 1399,
+      "cdn_latency_ms": 196,
       "results_count": 17,
       "servers_count": 1,
       "verified_count": 1,
@@ -286,12 +286,12 @@
           "error": null
         }
       ],
-      "checked_at": "2026-12-24T16:31:14.624851+00:00",
+      "checked_at": "2026-12-24T21:35:41.942876+00:00",
       "status": "operational",
       "status_label": "Operational",
       "message": "1/1 media options verified.",
       "diagnostic_note": "1/1 media options verified.",
-      "total_latency_ms": 3128,
+      "total_latency_ms": 2894,
       "history": [
         {
           "date": "2026-12-16",
@@ -367,8 +367,8 @@
         },
         {
           "date": "2026-12-24",
-          "samples": 3,
-          "successes": 3,
+          "samples": 4,
+          "successes": 4,
           "incidents": 0,
           "unknown": 0,
           "uptime_pct": 100.0,
@@ -376,7 +376,7 @@
         }
       ],
       "uptime_30d_pct": 100.0,
-      "last_success": "2026-12-24T16:31:14.624851+00:00"
+      "last_success": "2026-12-24T21:35:41.942876+00:00"
     },
     {
       "id": "hianime",
@@ -384,9 +384,9 @@
       "query": "naruto",
       "category": "Anime",
       "language": "English",
-      "search_latency_ms": 597,
-      "stream_latency_ms": 1227,
-      "cdn_latency_ms": 214,
+      "search_latency_ms": 545,
+      "stream_latency_ms": 1080,
+      "cdn_latency_ms": 237,
       "results_count": 28,
       "servers_count": 1,
       "verified_count": 1,
@@ -414,12 +414,12 @@
           "error": null
         }
       ],
-      "checked_at": "2026-12-24T16:31:17.040165+00:00",
+      "checked_at": "2026-12-24T21:35:44.267726+00:00",
       "status": "operational",
       "status_label": "Operational",
       "message": "1/1 media options verified.",
       "diagnostic_note": "1/1 media options verified.",
-      "total_latency_ms": 2415,
+      "total_latency_ms": 2325,
       "history": [
         {
           "date": "2026-12-16",
@@ -495,8 +495,8 @@
         },
         {
           "date": "2026-12-24",
-          "samples": 3,
-          "successes": 3,
+          "samples": 4,
+          "successes": 4,
           "incidents": 0,
           "unknown": 0,
           "uptime_pct": 100.0,
@@ -504,7 +504,7 @@
         }
       ],
       "uptime_30d_pct": 100.0,
-      "last_success": "2026-12-24T16:31:17.040165+00:00"
+      "last_success": "2026-12-24T21:35:44.267726+00:00"
     },
     {
       "id": "stardima",
@@ -512,9 +512,9 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic dub",
-      "search_latency_ms": 1775,
-      "stream_latency_ms": 1318,
-      "cdn_latency_ms": 2081,
+      "search_latency_ms": 1117,
+      "stream_latency_ms": 1342,
+      "cdn_latency_ms": 2039,
       "results_count": 4,
       "servers_count": 2,
       "verified_count": 2,
@@ -547,12 +547,12 @@
           "error": null
         }
       ],
-      "checked_at": "2026-12-24T16:31:22.864501+00:00",
+      "checked_at": "2026-12-24T21:35:49.290148+00:00",
       "status": "operational",
       "status_label": "Operational",
       "message": "2/2 media options verified.",
       "diagnostic_note": "2/2 media options verified.",
-      "total_latency_ms": 5824,
+      "total_latency_ms": 5022,
       "history": [
         {
           "date": "2026-12-16",
@@ -628,8 +628,8 @@
         },
         {
           "date": "2026-12-24",
-          "samples": 3,
-          "successes": 3,
+          "samples": 4,
+          "successes": 4,
           "incidents": 0,
           "unknown": 0,
           "uptime_pct": 100.0,
@@ -637,7 +637,7 @@
         }
       ],
       "uptime_30d_pct": 100.0,
-      "last_success": "2026-12-24T16:31:22.864501+00:00"
+      "last_success": "2026-12-24T21:35:49.290148+00:00"
     },
     {
       "id": "stardima_kids",
@@ -645,9 +645,9 @@
       "query": "tom and jerry tales",
       "category": "Kids",
       "language": "Arabic dub",
-      "search_latency_ms": 308,
-      "stream_latency_ms": 1572,
-      "cdn_latency_ms": 3633,
+      "search_latency_ms": 342,
+      "stream_latency_ms": 1315,
+      "cdn_latency_ms": 1944,
       "results_count": 1,
       "servers_count": 2,
       "verified_count": 2,
@@ -680,12 +680,12 @@
           "error": null
         }
       ],
-      "checked_at": "2026-12-24T16:31:29.789273+00:00",
+      "checked_at": "2026-12-24T21:35:53.845533+00:00",
       "status": "operational",
       "status_label": "Operational",
       "message": "2/2 media options verified.",
       "diagnostic_note": "2/2 media options verified.",
-      "total_latency_ms": 6925,
+      "total_latency_ms": 4555,
       "history": [
         {
           "date": "2026-12-16",
@@ -761,16 +761,16 @@
         },
         {
           "date": "2026-12-24",
-          "samples": 3,
-          "successes": 3,
+          "samples": 4,
+          "successes": 4,
           "incidents": 0,
           "unknown": 0,
           "uptime_pct": 100.0,
           "status": "operational"
         }
       ],
-      "uptime_30d_pct": 97.44,
-      "last_success": "2026-12-24T16:31:29.789273+00:00"
+      "uptime_30d_pct": 97.5,
+      "last_success": "2026-12-24T21:35:53.845533+00:00"
     }
   ]
 }
