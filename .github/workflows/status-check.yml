@@ -41,7 +41,6 @@ jobs:
           ANI_HEALTH_BROWSER: '1'
           ANI_HEALTH_CHROMIUM: '1'
           ANI_CHROMIUM_ROUTE: ${{ inputs.chromium_route || 'direct' }}
-          ANI_CHROMIUM_DEBUG: '1'
         run: |
           git fetch origin status-data
           git show FETCH_HEAD:status.json > status.json
@@ -59,15 +58,6 @@ jobs:
               if p["reason"] in {"challenge", "search_denied", "media_denied", "rate_limited", "transport"}:
                   assert p["status"] == "unknown"
           PY
-
-      - name: Upload browser diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-diagnostics
-          path: challenge-*.png
-          if-no-files-found: ignore
-          retention-days: 1
 
       - name: Publish measured status
         run: |
