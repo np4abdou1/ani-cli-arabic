@@ -1,0 +1,62 @@
+name: Tor Diag 2
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip >/dev/null
+          pip install -r requirements.txt "curl-cffi>=0.17,<0.18" "requests[socks]" >/dev/null
+      - name: Install Tor
+        shell: bash
+        run: |
+          brew install tor >/dev/null
+          mkdir -p "$RUNNER_TEMP/tor-data"
+          (tor --DataDirectory "$RUNNER_TEMP/tor-data" --SocksPort 9050 --Log "notice file $RUNNER_TEMP/tor.log" &)
+          for i in $(seq 1 90); do
+            if curl -s --max-time 5 --socks5-hostname 127.0.0.1:9050 https://www.cloudflare.com/cdn-cgi/trace | grep -q '^ip='; then echo "tor ready"; break; fi
+            sleep 1
+          done
+      - name: Diag
+        env:
+          ANI_HEALTH_BROWSER: '1'
+          ANI_HEALTH_PROXY: 'socks5h://127.0.0.1:9050'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+          from scripts import check_providers as h
+          urls = []
+          orig = h.probe
+          def wrap(url, headers=None, *, session=None):
+              state = orig(url, headers, session=session)
+              print("PROBE", urlsplit(url).hostname, "state=", state, "hdrkeys=", list((headers or {}).keys()), "proxy=", os.environ.get("ANI_HEALTH_PROXY"), "route=", os.environ.get("ANI_CHROMIUM_ROUTE"), flush=True)
+              urls.append((url, session))
+              return state
+          h.probe = wrap
+          cfg = next(c for c in h.PROVIDERS_TO_TEST if c["id"] == "anime_slayer")
+          r = h.check_provider(cfg, {})
+          print("RESULT", r["status"], r["reason"], r["message"], r["checks"], flush=True)
+          for url, session in urls[:1]:
+              resp = session.get(url, stream=True, timeout=(10, 12), headers={"Range": "bytes=0-4095"})
+              print("RAWGET", resp.status_code, dict(list(resp.headers.items())[:12]), flush=True)
+              try:
+                  body = next(resp.iter_content(4096), b"")
+                  print("RAWBODY", len(body), body[:120], flush=True)
+              except Exception as e:
+                  print("RAWBODY err", e, flush=True)
+              resp.close()
+              import curl_cffi.requests as cr
+              r2 = cr.get(url, impersonate="chrome", timeout=15, headers={"Range": "bytes=0-4095"}, allow_redirects=False)
+              print("CURLCFFI_DIRECT", r2.status_code, {k: v for k, v in r2.headers.items() if k.lower() in ("server","location","content-type","content-range")}, flush=True)
+          PY
