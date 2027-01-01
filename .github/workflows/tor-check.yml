@@ -5,8 +5,8 @@ on:
 
 jobs:
   tor-check:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,13 +18,14 @@ jobs:
           pip install -r requirements.txt "curl-cffi>=0.17,<0.18" "requests[socks]" >/dev/null
       - name: Install Tor
         run: |
-          sudo apt-get update -qq >/dev/null 2>&1
-          sudo apt-get install -y -qq tor >/dev/null 2>&1
-          sudo service tor restart || (tor --SocksPort 9050 >/tmp/tor.log 2>&1 &)
-          for i in $(seq 1 60); do
+          brew install tor
+          mkdir -p "$RUNNER_TEMP/tor-data"
+          (tor --DataDirectory "$RUNNER_TEMP/tor-data" --SocksPort 9050 --Log "notice file $RUNNER_TEMP/tor.log" &)
+          for i in $(seq 1 90); do
             if curl -s --max-time 5 --socks5-hostname 127.0.0.1:9050 https://www.cloudflare.com/cdn-cgi/trace | grep -q '^ip='; then echo "tor ready"; break; fi
             sleep 1
           done
+          tail -5 "$RUNNER_TEMP/tor.log"
       - name: Check Anime Slayer via Tor
         env:
           ANI_HEALTH_BROWSER: '1'
