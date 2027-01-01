@@ -1,0 +1,93 @@
+name: Tor Diag
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip >/dev/null
+          pip install -r requirements.txt "curl-cffi>=0.17,<0.18" "requests[socks]" >/dev/null
+      - name: Install Tor
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            brew install tor >/dev/null
+            TOROPT=""
+          else
+            sudo apt-get update -qq >/dev/null 2>&1
+            sudo apt-get install -y -qq tor >/dev/null 2>&1
+            TOROPT=""
+          fi
+          mkdir -p "$RUNNER_TEMP/tor-data"
+          (tor --DataDirectory "$RUNNER_TEMP/tor-data" --SocksPort 9050 --ControlPort 9051 --CookieAuthentication 0 --Log "notice file $RUNNER_TEMP/tor.log" &)
+          for i in $(seq 1 90); do
+            if curl -s --max-time 5 --socks5-hostname 127.0.0.1:9050 https://www.cloudflare.com/cdn-cgi/trace | grep -q '^ip='; then echo "tor ready"; break; fi
+            sleep 1
+          done
+      - name: Diag
+        env:
+          ANI_HEALTH_BROWSER: '1'
+          ANI_HEALTH_PROXY: 'socks5h://127.0.0.1:9050'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, time, socket
+          from src.providers.anime_slayer import AnimeSlayerProvider
+          from src.search import resolve
+          from curl_cffi import requests as curl_requests
+
+          def newnym():
+              s = socket.create_connection(("127.0.0.1", 9051), 5)
+              s.sendall(b"AUTHENTICATE\r\nSIGNAL NEWNYM\r\nQUIT\r\n")
+              data = s.recv(200)
+              s.close()
+              time.sleep(4)
+              return data.decode(errors="replace").replace("\r\n", "|")
+
+          def trace():
+              r = curl_requests.get("https://www.cloudflare.com/cdn-cgi/trace", proxy="socks5h://127.0.0.1:9050", impersonate="chrome", timeout=15)
+              f = dict(l.split("=", 1) for l in r.text.splitlines() if "=" in l)
+              return f.get("loc"), f.get("colo"), f.get("ip", "")[:6] + "..."
+
+          for attempt in range(1, 4):
+              print("=== attempt", attempt, "trace", trace(), flush=True)
+              p = AnimeSlayerProvider()
+              try:
+                  hits = p.search_anime("naruto")
+                  print("hits", len(hits), "err", getattr(p, "search_error", None), flush=True)
+                  t = resolve("naruto", hits)
+                  eps = p.get_episodes(t.id)
+                  ep = next(e for e in eps if str(e.number) in ("1", "1.0", "01"))
+                  data = p.get_streaming_servers(t.id, ep.number, t.type)
+                  s = p._get_session()
+                  for q in data["Qualities"]:
+                      url = q.direct_url or data["CurrentEpisode"].get(q.server_key)
+                      r = s.get(url, stream=True, timeout=(10, 12), headers={"Range": "bytes=0-4095"})
+                      hdrs = {k: v for k, v in r.headers.items() if k.lower() in ("server", "cf-mitigated", "cf-ray", "content-type", "content-range", "content-length", "location")}
+                      body = next(r.iter_content(4096), b"")
+                      print(q.name, "tor", r.status_code, hdrs, "body", len(body), body[:160], flush=True)
+                      r.close()
+                      try:
+                          rd = curl_requests.get(url, impersonate="chrome", timeout=15, headers={"Range": "bytes=0-4095"}, allow_redirects=False)
+                          hd = {k: v for k, v in rd.headers.items() if k.lower() in ("server", "cf-mitigated", "cf-ray", "content-type", "content-range", "content-length", "location")}
+                          print(q.name, "direct", rd.status_code, hd, "body", len(rd.content), rd.content[:160], flush=True)
+                      except Exception as e:
+                          print(q.name, "direct err", type(e).__name__, str(e)[:120], flush=True)
+              except Exception as e:
+                  print("attempt err", type(e).__name__, str(e)[:200], flush=True)
+              print("newnym", newnym(), flush=True)
+          PY
