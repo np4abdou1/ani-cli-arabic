@@ -56,13 +56,14 @@ def clean_episodes(ep_str: Optional[str]) -> str:
 class AniCliWrapper:
     """Pure native fzf CLI interface for ani-cli-arabic."""
 
-    def __init__(self, api, player, history, settings, rpc):
+    def __init__(self, api, player, history, settings, rpc, *, favorites=None, force_cli=False):
         self.api = api
         self.player = player
         self.history = history
         self.settings_manager = settings
         self.rpc = rpc
-        self.favorites = FavoritesManager()
+        self.favorites = favorites or FavoritesManager()
+        self.force_cli = force_cli
         self.fzf_available = shutil.which('fzf') is not None
         self.console = Console()
         self.autoplay = bool(self.settings_manager.get("auto_next", False))
@@ -234,8 +235,8 @@ class AniCliWrapper:
             return False
 
         start_time = 0.0
-        ep_prog = self.history.get_episode_progress(anime.id, ep.display_num)
-        if ep_prog and 0 < ep_prog.get('percent', 0) < 90 and ep_prog.get('time_pos', 0) > 10:
+        ep_prog = self.history.get_episode_progress(anime.id, ep.display_num, provider=self.api.id)
+        if ep_prog and not ep_prog.get('completed') and ep_prog.get('percent', 0) < 90 and ep_prog.get('time_pos', 0) > 10:
             start_time = ep_prog['time_pos']
         elif getattr(self.api, 'id', '') == 'anime3rb' or 'vid3rb.com' in direct_url:
             start_time = 5.0
@@ -266,6 +267,8 @@ class AniCliWrapper:
         dur = playback_info.get('duration', 0.0) if isinstance(playback_info, dict) else 0.0
         pct = playback_info.get('percent', 0.0) if isinstance(playback_info, dict) else 0.0
 
+        if not (pos or pct):
+            return False
         self.history.mark_watched(
             anime.id,
             ep.display_num,
@@ -274,7 +277,7 @@ class AniCliWrapper:
             duration=dur,
             percent=pct,
             poster_url=getattr(anime, 'thumbnail', ''),
-            provider=getattr(self.api, 'name', 'Anime3rb')
+            provider=self.api.id
         )
         return True
 
@@ -428,7 +431,7 @@ class AniCliWrapper:
             if score and str(score) not in ["0", "N/A", "None", "", "?"]:
                 score_str = f"  \033[33m★ {score}\033[0m"
 
-            fav_str = " \033[35m♥\033[0m" if self.favorites.is_favorite(res.id) else ""
+            fav_str = " \033[35m♥\033[0m" if self.favorites.is_favorite(res.id, provider=self.api.id) else ""
 
             line = f"\033[36m{t_str}\033[0m{padding}{meta_str}{score_str}{fav_str}"
             display_lines.append(line)
@@ -481,14 +484,14 @@ class AniCliWrapper:
             time.sleep(1.0)
             return
 
-        last_watched = self.history.get_last_watched(anime.id)
+        last_watched = self.history.get_last_watched(anime.id, provider=self.api.id)
 
         while True:
             ep_map: Dict[str, Any] = {}
             ep_lines: List[str] = []
 
             for ep in episodes:
-                prog = self.history.get_episode_progress(anime.id, ep.display_num)
+                prog = self.history.get_episode_progress(anime.id, ep.display_num, provider=self.api.id)
                 pct = prog.get('percent', 0)
                 is_last = str(ep.number) == str(last_watched)
 
@@ -562,11 +565,11 @@ class AniCliWrapper:
                 continue
 
             if "Favorite" in act:
-                if self.favorites.is_favorite(anime.id):
-                    self.favorites.remove(anime.id)
+                if self.favorites.is_favorite(anime.id, provider=self.api.id):
+                    self.favorites.remove(anime.id, provider=self.api.id)
                     self.console.print(f"[dim]Removed from favorites: {anime.title_en}[/dim]")
                 else:
-                    self.favorites.add(anime.id, anime.title_en, getattr(anime, 'thumbnail', ''))
+                    self.favorites.add(anime.id, anime.title_en, getattr(anime, 'thumbnail', ''), provider=self.api.id)
                     self.console.print(f"[magenta]♥ Added to favorites: {anime.title_en}[/magenta]")
                 time.sleep(0.5)
                 continue
@@ -690,6 +693,23 @@ class AniCliWrapper:
             pass
         return None
 
+    def _open_saved(self, item, anime):
+        previous = self.api
+        source = item.get("provider")
+        if source and source not in ProviderManager.get_provider_choices():
+            self.console.print(f"Provider unavailable: {source}")
+            return
+        try:
+            if source:
+                self.api = ProviderManager.get_provider(source)
+                self._select_episodes(anime)
+            else:
+                matches = self.api.search_anime(anime.title_en)
+                if matches:
+                    self._process_anime_list(matches, "Select a title for this legacy entry")
+        finally:
+            self.api = previous
+
     def _show_history(self):
         items = self.history.get_history()
         if not items:
@@ -700,8 +720,8 @@ class AniCliWrapper:
         lines = []
         map_h = {}
         for h in items:
-            t = h.get('title', 'Unknown')
-            ep_n = h.get('last_episode', '?')
+            t = f"[{h.get('provider') or 'legacy'}] {h['title']}"
+            ep_n = h.get('episode', '?')
             pct = h.get('percent', 0)
             pct_str = f"[✓ {pct}%]" if pct >= 90 else (f"[{pct}%]" if pct > 0 else "")
             line = f"\033[36m{t[:50]}\033[0m  \033[33mEp {ep_n}\033[0m  \033[32m{pct_str}\033[0m"
@@ -735,10 +755,10 @@ class AniCliWrapper:
                     duration='',
                     thumbnail=chosen.get('poster_url', '')
                 )
-                self._select_episodes(mock_anime)
+                self._open_saved(chosen, mock_anime)
 
     def _show_favorites(self):
-        favs = self.favorites.get_favorites()
+        favs = self.favorites.get_all()
         if not favs:
             self.console.print("\n[yellow]No favorite anime saved yet.[/yellow]")
             time.sleep(1.0)
@@ -747,7 +767,7 @@ class AniCliWrapper:
         lines = []
         map_f = {}
         for f in favs:
-            t = f.get('title', 'Unknown')
+            t = f"[{f.get('provider') or 'legacy'}] {f['title']}"
             line = f"\033[35m♥\033[0m \033[36m{t[:55]}\033[0m"
             lines.append(line)
             map_f[line] = f
@@ -779,7 +799,7 @@ class AniCliWrapper:
                     duration='',
                     thumbnail=chosen.get('thumbnail', '')
                 )
-                self._select_episodes(mock_anime)
+                self._open_saved(chosen, mock_anime)
 
     def _switch_provider(self):
         provs = ProviderManager.list_providers()
@@ -892,7 +912,7 @@ class AniCliWrapper:
                 self.settings_manager.set("discord_rpc", new_rpc)
                 if not new_rpc and self.rpc and getattr(self.rpc, 'connected', False):
                     try:
-                        self.rpc.close()
+                        self.rpc.disconnect()
                     except Exception:
                         pass
                 elif new_rpc and self.rpc and not getattr(self.rpc, 'connected', False):
@@ -956,11 +976,12 @@ class AniCliWrapper:
         self._print_header()
 
         while True:
-            if '-i' not in sys.argv:
+            if not self.force_cli:
                 cols = shutil.get_terminal_size().columns
                 if cols >= 80:
                     return "SWITCH_TO_TUI"
 
+            supports_fn = getattr(self.api, "supports", lambda f: True)
             if not query:
                 rpc_text = self._get_rpc_status_text()
                 if rpc_text.plain:
@@ -968,7 +989,6 @@ class AniCliWrapper:
 
                 margin = "  "
                 prov_shortcuts = []
-                supports_fn = getattr(self.api, "supports", lambda f: True)
                 if supports_fn("latest"):
                     prov_shortcuts.append("[cyan]E[/cyan]: Latest")
                 if supports_fn("movies"):
@@ -1026,7 +1046,7 @@ class AniCliWrapper:
                             latest_language = ''
                     latest_content = str(getattr(self.api, 'content_scope', '') or '')
                     animes = [
-                        AnimeResult(
+                        e if isinstance(e, AnimeResult) else AnimeResult(
                             id=e.anime_id or e.url,
                             title_en=e.title or f"Episode {e.number}",
                             title_jp='',
@@ -1157,17 +1177,9 @@ def run_simple_cli(query: Optional[str] = None, deps: Optional[Dict[str, Any]] =
         player = PlayerManager(rpc_manager=rpc)
         history = HistoryManager()
 
-    try:
-        from src.logger import install_global_exception_handler
-        install_global_exception_handler()
-    except Exception:
-        pass
-
-    try:
-        from src.monitoring import monitor
-        monitor.track_app_start()
-    except Exception:
-        pass
-
-    wrapper = AniCliWrapper(api, player, history, settings, rpc)
+    options = deps or {}
+    wrapper = AniCliWrapper(
+        api, player, history, settings, rpc,
+        favorites=options.get("favorites"), force_cli=options.get("force_cli", False),
+    )
     return wrapper.run(query)

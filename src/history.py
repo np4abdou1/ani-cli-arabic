@@ -1,24 +1,21 @@
-import json
 import sys
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any, List, Optional
-from .storage import atomic_write_json
+from .storage import atomic_write_json, library_key, load_library, provider_id
 
 
 def format_seconds(seconds: Optional[float]) -> str:
     """Format seconds into HH:MM:SS or MM:SS format."""
-    if not seconds or seconds < 0:
-        return "00:00"
     try:
-        sec_int = int(round(float(seconds)))
+        sec_int = max(0, int(round(float(seconds))))
         hours = sec_int // 3600
         minutes = (sec_int % 3600) // 60
         secs = sec_int % 60
         if hours > 0:
             return f"{hours:02d}:{minutes:02d}:{secs:02d}"
         return f"{minutes:02d}:{secs:02d}"
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         return "00:00"
 
 
@@ -47,58 +44,7 @@ class HistoryManager:
         return [p for p in paths if p.exists() and p != self.history_file]
 
     def _load_history(self) -> Dict[str, Dict[str, Any]]:
-        raw_data = None
-        migrated = False
-
-        if self.history_file.exists():
-            try:
-                with open(self.history_file, 'r', encoding='utf-8') as f:
-                    raw_data = json.load(f)
-            except Exception:
-                raw_data = None
-
-        if not raw_data:
-            for leg_path in self._get_legacy_paths():
-                try:
-                    with open(leg_path, 'r', encoding='utf-8') as f:
-                        data = json.load(f)
-                        if data:
-                            raw_data = data
-                            migrated = True
-                            break
-                except Exception:
-                    continue
-
-        if not raw_data:
-            return {}
-
-        normalized: Dict[str, Dict[str, Any]] = {}
-        if isinstance(raw_data, list):
-            migrated = True
-            for item in raw_data:
-                if isinstance(item, dict):
-                    aid = str(item.get('anime_id') or item.get('id') or '')
-                    if aid:
-                        normalized[aid] = self._normalize_entry(item)
-        elif isinstance(raw_data, dict):
-            for k, v in raw_data.items():
-                if isinstance(v, dict):
-                    normalized[str(k)] = self._normalize_entry(v)
-                elif isinstance(v, (str, int, float)):
-                    migrated = True
-                    normalized[str(k)] = self._normalize_entry({
-                        'episode': str(v),
-                        'title': str(k),
-                        'last_updated': datetime.now().isoformat()
-                    })
-
-        if migrated and normalized:
-            try:
-                atomic_write_json(self.history_file, normalized, indent=4, ensure_ascii=False)
-            except Exception:
-                pass
-
-        return normalized
+        return load_library(self.history_file, self._get_legacy_paths(), self._normalize_entry, "episode")
 
     def _normalize_entry(self, raw: Dict[str, Any]) -> Dict[str, Any]:
         """Ensures all 2.0 fields exist with robust fallbacks for 1.8.x entries."""
@@ -107,18 +53,18 @@ class HistoryManager:
 
         try:
             time_pos = round(float(raw.get('time_pos') or 0.0), 1)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             time_pos = 0.0
 
         try:
             duration = round(float(raw.get('duration') or 0.0), 1)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             duration = 0.0
 
         try:
             percent = int(round(float(raw.get('percent') or 0)))
             percent = max(0, min(100, percent))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             percent = 0
 
         completed = bool(raw.get('completed', False)) or (percent >= 90)
@@ -135,7 +81,7 @@ class HistoryManager:
                         e_time = round(float(ep_v.get('time_pos') or 0.0), 1)
                         e_dur = round(float(ep_v.get('duration') or 0.0), 1)
                         e_pct = max(0, min(100, int(round(float(ep_v.get('percent') or 0)))))
-                    except (ValueError, TypeError):
+                    except (ValueError, TypeError, OverflowError):
                         e_time, e_dur, e_pct = 0.0, 0.0, 0
                     episodes_prog[str(ep_k)] = {
                         'time_pos': e_time,
@@ -182,17 +128,17 @@ class HistoryManager:
             print(f"Warning: Failed to save history: {e}", file=sys.stderr)
 
     def mark_watched(self, anime_id, episode_num, anime_title, time_pos: float = 0.0, duration: float = 0.0, percent: float = 0.0, poster_url: str = "", provider: str = ""):
-        anime_id_str = str(anime_id)
+        anime_id_str = library_key(anime_id, provider)
         ep_num_str = str(episode_num)
 
         try:
             t_pos = round(float(time_pos or 0.0), 1)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             t_pos = 0.0
 
         try:
             dur = round(float(duration or 0.0), 1)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             dur = 0.0
 
         if percent <= 0 and dur > 0 and t_pos > 0:
@@ -200,7 +146,7 @@ class HistoryManager:
 
         try:
             percent_val = max(0, min(100, int(round(float(percent or 0)))))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             percent_val = 0
 
         completed = percent_val >= 90 or (dur > 0 and dur - t_pos < 30)
@@ -223,6 +169,7 @@ class HistoryManager:
         }
 
         self.history[anime_id_str] = {
+            'anime_id': str(anime_id),
             'episode': ep_num_str,
             'title': str(anime_title or entry.get('title', 'Unknown')),
             'time_pos': t_pos,
@@ -230,21 +177,21 @@ class HistoryManager:
             'percent': percent_val,
             'completed': completed,
             'poster_url': str(poster_url or entry.get('poster_url', '')),
-            'provider': str(provider or entry.get('provider', '')),
+            'provider': provider_id(provider),
             'last_updated': now_iso,
             'episodes_progress': episodes_prog
         }
         self.save_history()
 
-    def get_last_watched(self, anime_id) -> Optional[str]:
-        data = self.history.get(str(anime_id))
+    def get_last_watched(self, anime_id, provider="") -> Optional[str]:
+        data = self.history.get(library_key(anime_id, provider))
         if isinstance(data, dict):
             ep = data.get('episode')
             return str(ep) if ep is not None else None
         return None
 
-    def get_episode_progress(self, anime_id, episode_num) -> dict:
-        data = self.history.get(str(anime_id), {})
+    def get_episode_progress(self, anime_id, episode_num, provider="") -> dict:
+        data = self.history.get(library_key(anime_id, provider), {})
         if not isinstance(data, dict):
             return {'time_pos': 0.0, 'duration': 0.0, 'percent': 0, 'completed': False, 'time_str': '00:00'}
 
@@ -267,8 +214,8 @@ class HistoryManager:
             }
         return {'time_pos': 0.0, 'duration': 0.0, 'percent': 0, 'completed': False, 'time_str': '00:00'}
 
-    def get_all_episodes_progress(self, anime_id) -> dict:
-        data = self.history.get(str(anime_id), {})
+    def get_all_episodes_progress(self, anime_id, provider="") -> dict:
+        data = self.history.get(library_key(anime_id, provider), {})
         if not isinstance(data, dict):
             return {}
 
@@ -295,8 +242,8 @@ class HistoryManager:
                 }
         return result
 
-    def remove(self, anime_id):
-        aid = str(anime_id)
+    def remove(self, anime_id, provider=""):
+        aid = library_key(anime_id, provider)
         if aid in self.history:
             del self.history[aid]
             self.save_history()
@@ -310,12 +257,14 @@ class HistoryManager:
             duration = float(data.get('duration') or 0.0)
             try:
                 percent = int(float(data.get('percent') or 0))
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 percent = 0
             completed = bool(data.get('completed', False)) or (percent >= 90)
 
             items.append({
-                'anime_id': str(anime_id),
+                'anime_id': data['anime_id'],
+                'provider': data['provider'],
+                'poster_url': data.get('poster_url', ''),
                 'title': str(data.get('title') or 'Unknown'),
                 'episode': str(data.get('episode') or '?'),
                 'time_pos': time_pos,

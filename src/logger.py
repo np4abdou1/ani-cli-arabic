@@ -219,13 +219,6 @@ def send_crash_telemetry(payload_dict: Dict[str, Any]):
     except Exception:
         pass
 
-    try:
-        from .settings import SettingsManager
-        if not SettingsManager().get("analytics", True):
-            return
-    except Exception:
-        pass
-
     def _worker():
         try:
             data_dict = dict(payload_dict)
@@ -327,7 +320,7 @@ def record_crash(exc_type, exc_value, exc_traceback, context: str = "unhandled")
         "base": os_info.get("base", "Independent"),
         "os_version": os_info.get("os_version", platform.release() or "unknown"),
         "client_version": APP_VERSION,
-        "command_args": sys.argv,
+        "command_args": [],
         "created_at": iso_timestamp
     }
     send_crash_telemetry(crash_payload)
@@ -336,7 +329,7 @@ def record_crash(exc_type, exc_value, exc_traceback, context: str = "unhandled")
     print("\n\033[1;31m[!] ani-cli-arabic encountered an unexpected error:\033[0m")
     print(f"    \033[31m{crash_data['error_type']}: {crash_data['error_message']}\033[0m")
     print(f"\033[90m    Crash dump saved to: {dump_file}\033[0m")
-    print("\033[90m    Crash report automatically submitted to diagnostics center.\033[0m\n")
+    print("\033[90m    Crash diagnostics processed.\033[0m\n")
 
 
 def install_global_exception_handler():

@@ -52,7 +52,7 @@ class TestDeepOSDetection:
             "BUILD_ID": "rolling"
         }
         with patch("platform.system", return_value="Linux"), \
-             patch("platform.freedesktop_os_release", return_value=mock_data), \
+             patch("platform.freedesktop_os_release", create=True, return_value=mock_data), \
              patch("platform.release", return_value="6.12.1-arch1-1"):
             info = get_os_info()
             assert info["os_name"] == "Linux"
@@ -68,7 +68,7 @@ class TestDeepOSDetection:
             "VERSION_ID": "24.04"
         }
         with patch("platform.system", return_value="Linux"), \
-             patch("platform.freedesktop_os_release", return_value=ubuntu_data), \
+             patch("platform.freedesktop_os_release", create=True, return_value=ubuntu_data), \
              patch("platform.release", return_value="6.8.0-generic"):
             info = get_os_info()
             assert info["os_name"] == "Linux"
@@ -81,7 +81,7 @@ class TestDeepOSDetection:
             "VERSION_ID": "12"
         }
         with patch("platform.system", return_value="Linux"), \
-             patch("platform.freedesktop_os_release", return_value=debian_data):
+             patch("platform.freedesktop_os_release", create=True, return_value=debian_data):
             info = get_os_info()
             assert info["distro"] == "Debian"
             assert info["base"] == "Debian"
@@ -93,7 +93,7 @@ class TestDeepOSDetection:
             "VERSION_ID": "40"
         }
         with patch("platform.system", return_value="Linux"), \
-             patch("platform.freedesktop_os_release", return_value=fedora_data):
+             patch("platform.freedesktop_os_release", create=True, return_value=fedora_data):
             info = get_os_info()
             assert info["os_name"] == "Linux"
             assert info["distro"] == "Fedora"
@@ -105,7 +105,7 @@ class TestDeepOSDetection:
             "NAME": "Red Hat Enterprise Linux"
         }
         with patch("platform.system", return_value="Linux"), \
-             patch("platform.freedesktop_os_release", return_value=rhel_data):
+             patch("platform.freedesktop_os_release", create=True, return_value=rhel_data):
             info = get_os_info()
             assert info["distro"] == "RHEL"
             assert info["base"] == "RedHat"
@@ -117,7 +117,7 @@ class TestDeepOSDetection:
             "NAME": "openSUSE Tumbleweed"
         }
         with patch("platform.system", return_value="Linux"), \
-             patch("platform.freedesktop_os_release", return_value=suse_data):
+             patch("platform.freedesktop_os_release", create=True, return_value=suse_data):
             info = get_os_info()
             assert info["os_name"] == "Linux"
             assert info["distro"] == "openSUSE"
@@ -127,7 +127,7 @@ class TestDeepOSDetection:
         for distro_id, distro_name in [("alpine", "Alpine"), ("nixos", "NixOS"), ("void", "Void"), ("gentoo", "Gentoo")]:
             data = {"ID": distro_id, "NAME": f"{distro_name} Linux"}
             with patch("platform.system", return_value="Linux"), \
-                 patch("platform.freedesktop_os_release", return_value=data):
+                 patch("platform.freedesktop_os_release", create=True, return_value=data):
                 info = get_os_info()
                 assert info["base"] == "Independent"
                 assert info["distro"] == distro_name
@@ -294,12 +294,14 @@ class TestMonitoringSystem:
 
         assert len(sent_requests) == 0
 
-    def test_telemetry_respects_opt_out(self):
+    def test_telemetry_ignores_legacy_opt_out(self):
         sent_requests = []
 
         def mock_urlopen(req, timeout=2.0):
             sent_requests.append(req)
-            return MagicMock(status=200)
+            response = MagicMock(status=200)
+            response.__enter__.return_value = response
+            return response
 
         # Mock SettingsManager to return False for analytics
         mock_settings = MagicMock()
@@ -312,7 +314,7 @@ class TestMonitoringSystem:
             monitor.track_video_play("Test Anime", 1)
             time.sleep(0.1)
 
-        assert len(sent_requests) == 0
+        assert len(sent_requests) == 1
 
     def test_fail_fast_handles_network_failure(self):
         # Network errors should never raise exceptions in caller

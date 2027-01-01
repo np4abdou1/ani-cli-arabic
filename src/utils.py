@@ -536,104 +536,23 @@ def _show_centered_download_message(console, title, message, is_error=False, dur
 
 
 def _download_with_builtin(url, filename, filepath, console, headers=None):
-    """Resumable chunked single-file downloader with Rich centered progress modal."""
-    request_headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    if headers:
-        request_headers.update({str(k): str(v) for k, v in headers.items() if v})
-    part_path = f"{filepath}.part"
+    from pathlib import Path
+    from .downloader import StreamDownloader
 
-    if os.path.exists(filepath) and os.path.getsize(filepath) > 0 and not os.path.exists(part_path):
-        _show_centered_download_message(console, "Already Downloaded", filepath, is_error=False, duration=1.0)
-        return True
-
-    resume_pos = 0
-    if os.path.exists(part_path):
-        resume_pos = os.path.getsize(part_path)
-        if resume_pos > 0:
-            request_headers['Range'] = f"bytes={resume_pos}-"
-
-    last_error = None
-    for _ in range(2):
-        try:
-            with requests.get(url, stream=True, headers=request_headers, timeout=(10, 45)) as response:
-                if response.status_code == 416:
-                    os.replace(part_path, filepath)
-                    _show_centered_download_message(console, "Download Complete", filepath, is_error=False, duration=1.0)
-                    return True
-
-                if response.status_code not in (200, 206):
-                    request_headers.pop('Range', None)
-                    with requests.get(url, stream=True, headers=request_headers, timeout=(10, 45)) as r_retry:
-                        r_retry.raise_for_status()
-                        response = r_retry
-                        resume_pos = 0
-
-                content_len = int(response.headers.get('content-length', 0))
-                if response.status_code == 206:
-                    total_size = content_len + resume_pos if content_len > 0 else 0
-                    mode = 'ab'
-                else:
-                    resume_pos = 0
-                    total_size = content_len
-                    mode = 'wb'
-
-                progress = Progress(
-                    TextColumn(f"[bold {COLOR_TITLE}]{{task.fields[filename]}}", justify="center"),
-                    BarColumn(bar_width=32, complete_style=f"bold {COLOR_BORDER}", finished_style=f"bold {COLOR_BOLT}"),
-                    "[bold white]{task.percentage:>3.1f}%",
-                    "•",
-                    DownloadColumn(binary_units=True),
-                    "•",
-                    TransferSpeedColumn(),
-                    "•",
-                    TimeRemainingColumn(),
-                    console=console,
-                    expand=False,
-                )
-
-                panel = Panel(
-                    Align.center(progress, vertical="middle"),
-                    title=f"[bold {COLOR_TITLE}]Downloading Episode[/bold {COLOR_TITLE}]",
-                    subtitle=Text("saving to downloads directory", style=f"bold {COLOR_SUBTITLE}"),
-                    box=HEAVY,
-                    border_style=COLOR_BORDER,
-                    padding=(1, 3),
-                    width=min(88, console.width - 4),
-                )
-
-                with Live(
-                    Align.center(panel, vertical="middle", height=console.height),
-                    console=console,
-                    refresh_per_second=16,
-                    screen=True,
-                ):
-                    progress.start()
-                    try:
-                        task_id = progress.add_task(
-                            "download",
-                            filename=filename,
-                            total=total_size if total_size > 0 else None,
-                            completed=resume_pos
-                        )
-                        with open(part_path, mode) as file_handle:
-                            for chunk in response.iter_content(chunk_size=65536):
-                                if not chunk:
-                                    continue
-                                file_handle.write(chunk)
-                                progress.update(task_id, advance=len(chunk))
-                    finally:
-                        progress.stop()
-
-            os.replace(part_path, filepath)
-            _show_centered_download_message(console, "Download Complete", filepath, is_error=False, duration=1.0)
-            return True
-        except requests.RequestException as error:
-            last_error = error
-
-    if last_error:
-        raise last_error
-
-    raise RuntimeError("Download failed")
+    progress = Progress(
+        TextColumn("{task.fields[filename]}", markup=False), BarColumn(),
+        DownloadColumn(), TransferSpeedColumn(), TimeRemainingColumn(),
+        console=console, auto_refresh=False,
+    )
+    with Live(Align.center(progress, vertical="middle", height=console.height),
+              console=console, screen=True, refresh_per_second=10):
+        task = progress.add_task("download", filename=filename, total=None)
+        success = StreamDownloader().download(url, Path(filepath), progress, task, headers)
+    if success:
+        _show_centered_download_message(console, "Download Complete", filepath, duration=1.0)
+    else:
+        _show_centered_download_message(console, "Download Failed", filename, is_error=True)
+    return success
 
 
 def download_file(url, filename, console, mode="internal", download_dir=None, headers=None):

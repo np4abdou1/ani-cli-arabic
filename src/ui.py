@@ -440,6 +440,13 @@ class UIManager:
         else:
             placeholder_text = "Search anime..."
 
+        show_donate = True
+        try:
+            from .settings import SettingsManager
+            show_donate = SettingsManager().get("show_donation", True)
+        except Exception:
+            pass
+
         grid_matrix = []
 
         def generate_renderable(cur_query, hovered):
@@ -471,11 +478,6 @@ class UIManager:
             meta.append(f"★ {get_github_stars()}", style="bold white")
             meta.append(" ]", style="dim")
 
-            if version_info and version_info.get("is_outdated"):
-                meta.append("   [ ", style="dim")
-                meta.append(f"update: v{version_info['latest']}", style="bold #a9e34b")
-                meta.append(" ]", style="dim")
-            
             table.add_row(Align.center(meta))
             table.add_row(Text(""))
             # 4. Compact Search Box with Embedded Title Border
@@ -560,13 +562,6 @@ class UIManager:
 
             table.add_row(Align.center(grid))
             table.add_row(Text(""))
-
-            show_donate = True
-            try:
-                from .settings import SettingsManager
-                show_donate = SettingsManager().get("show_donation", True)
-            except Exception:
-                pass
 
             if show_donate:
                 table.add_row(Align.center(format_item("d", "donate", "d", COLOR_TITLE)))
@@ -1767,7 +1762,7 @@ class UIManager:
                 real_idx = idx + scroll_offset
                 is_selected = (real_idx == selected)
                 
-                raw_title = item.get('title', 'Unknown')
+                raw_title = f"{item.get('provider') or 'legacy'} • {item.get('title', 'Unknown')}"
                 date_str = item.get('last_updated', '').split('T')[0]
                 ep_num = str(item.get('episode', '?'))
                 percent = int(item.get('percent', 0))
@@ -1925,7 +1920,7 @@ class UIManager:
                 real_idx = idx + scroll_offset
                 is_selected = (real_idx == selected)
                 
-                raw_title = item.get('title', 'Unknown')
+                raw_title = f"{item.get('provider') or 'legacy'} • {item.get('title', 'Unknown')}"
                 date_str = item.get('added_at', '').split('T')[0]
                 date_b = f"[ {date_str} ]"
                 
@@ -2059,7 +2054,6 @@ class UIManager:
                 ("Download Directory", [], "download_directory"),
             ]),
             ("System", [
-                ("Auto Updates", [True, False], "auto_update"),
                 ("Discord Rich Presence", [True, False], "discord_rpc"),
                 ("Debug Logging", [False, True], "debug_logging"),
             ])

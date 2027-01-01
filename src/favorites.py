@@ -1,9 +1,8 @@
-import json
 import sys
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any, List
-from .storage import atomic_write_json
+from .storage import atomic_write_json, library_key, load_library, provider_id
 
 
 class FavoritesManager:
@@ -31,54 +30,7 @@ class FavoritesManager:
         return [p for p in paths if p.exists() and p != self.file_path]
 
     def _load(self) -> Dict[str, Dict[str, Any]]:
-        raw_data = None
-        migrated = False
-
-        if self.file_path.exists():
-            try:
-                with open(self.file_path, 'r', encoding='utf-8') as f:
-                    raw_data = json.load(f)
-            except Exception:
-                raw_data = None
-
-        if not raw_data:
-            for leg_path in self._get_legacy_paths():
-                try:
-                    with open(leg_path, 'r', encoding='utf-8') as f:
-                        data = json.load(f)
-                        if data:
-                            raw_data = data
-                            migrated = True
-                            break
-                except Exception:
-                    continue
-
-        if not raw_data:
-            return {}
-
-        normalized: Dict[str, Dict[str, Any]] = {}
-        if isinstance(raw_data, list):
-            migrated = True
-            for item in raw_data:
-                if isinstance(item, dict):
-                    aid = str(item.get('anime_id') or item.get('id') or '')
-                    if aid:
-                        normalized[aid] = self._normalize_entry(item)
-        elif isinstance(raw_data, dict):
-            for k, v in raw_data.items():
-                if isinstance(v, dict):
-                    normalized[str(k)] = self._normalize_entry(v)
-                elif isinstance(v, str):
-                    migrated = True
-                    normalized[str(k)] = self._normalize_entry({'title': v})
-
-        if migrated and normalized:
-            try:
-                atomic_write_json(self.file_path, normalized, indent=4, ensure_ascii=False)
-            except Exception:
-                pass
-
-        return normalized
+        return load_library(self.file_path, self._get_legacy_paths(), self._normalize_entry, "title")
 
     def _normalize_entry(self, raw: Dict[str, Any]) -> Dict[str, Any]:
         return {
@@ -93,8 +45,8 @@ class FavoritesManager:
         except Exception as e:
             print(f"Warning: Failed to save favorites: {e}", file=sys.stderr)
 
-    def add(self, anime_id, title, thumbnail):
-        anime_id_str = str(anime_id)
+    def add(self, anime_id, title, thumbnail, provider=""):
+        anime_id_str = library_key(anime_id, provider)
         now_iso = datetime.now().isoformat()
         if anime_id_str in self.favorites:
             self.favorites[anime_id_str]['added_at'] = now_iso
@@ -106,20 +58,22 @@ class FavoritesManager:
             del self.favorites[oldest[0]]
 
         self.favorites[anime_id_str] = {
+            'anime_id': str(anime_id),
+            'provider': provider_id(provider),
             'title': str(title or 'Unknown'),
             'thumbnail': str(thumbnail or ''),
             'added_at': now_iso
         }
         self.save()
 
-    def remove(self, anime_id):
-        aid = str(anime_id)
+    def remove(self, anime_id, provider=""):
+        aid = library_key(anime_id, provider)
         if aid in self.favorites:
             del self.favorites[aid]
             self.save()
 
-    def is_favorite(self, anime_id) -> bool:
-        return str(anime_id) in self.favorites
+    def is_favorite(self, anime_id, provider="") -> bool:
+        return library_key(anime_id, provider) in self.favorites
 
     def get_all(self) -> List[Dict[str, Any]]:
         items = []
@@ -127,8 +81,9 @@ class FavoritesManager:
             if not isinstance(v, dict):
                 continue
             items.append({
-                'anime_id': str(k),
-                'id': str(k),
+                'anime_id': v['anime_id'],
+                'provider': v['provider'],
+                'id': v['anime_id'],
                 'title': str(v.get('title') or 'Unknown'),
                 'thumbnail': str(v.get('thumbnail') or ''),
                 'added_at': str(v.get('added_at') or '')

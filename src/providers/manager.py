@@ -33,6 +33,11 @@ class ProviderManager:
     _ACTIVE_ID: str = "anime3rb"
 
     @classmethod
+    def canonical_id(cls, name):
+        provider = cls._PROVIDERS.get(name)
+        return getattr(provider, "id", name)
+
+    @classmethod
     def register_provider(cls, provider_id: str, provider_cls: Type[BaseAnimeProvider]):
         """Register a new anime provider."""
         cls._PROVIDERS[provider_id.lower()] = provider_cls

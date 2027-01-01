@@ -157,27 +157,6 @@ def _build_changelog_lines(content_w: int, remote_data: Optional[Dict[str, Any]]
     """Generates wrapped, beautifully styled lines for the changelog modal."""
     all_lines: List[Text] = []
     latest_ver = (remote_data or {}).get("latest_version") or ""
-    outdated_notice = (remote_data or {}).get("outdated_notice") or "⚠️ YOUR VERSION {version} IS OUTDATED PLEASE UPDATE."
-
-    # Check if user is outdated
-    is_outdated = False
-    if latest_ver:
-        try:
-            v_curr = [int(x) for x in re.sub(r'[^0-9.]', '', __version__).split('.') if x]
-            v_late = [int(x) for x in re.sub(r'[^0-9.]', '', latest_ver).split('.') if x]
-            if v_curr < v_late:
-                is_outdated = True
-        except Exception:
-            pass
-
-    if is_outdated:
-        notice_text = _sub_changelog_vars(outdated_notice, latest_ver)
-        t_out = Text()
-        t_out.append("  🚨 ", style="bold red")
-        t_out.append(notice_text, style="bold #ff6b6b")
-        all_lines.append(t_out)
-        all_lines.append(Text(""))
-
     # If remote custom body is provided
     body_text = (remote_data or {}).get("body") or ""
     if body_text.strip():

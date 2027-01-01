@@ -101,7 +101,11 @@ def search_all(query, manager):
     def lookup(meta):
         try:
             provider = manager.get_provider(meta["id"])
-            return [(score(query, a), meta["id"], a) for a in provider.search_anime(query)], None
+            results = provider.search_anime(query) or []
+            error = getattr(getattr(provider, "api", provider), "search_error", None)
+            if not results and isinstance(error, str) and error:
+                return [], (meta["id"], error)
+            return [(score(query, a), meta["id"], a) for a in results], None
         except Exception as exc:
             return [], (meta["id"], type(exc).__name__)
 

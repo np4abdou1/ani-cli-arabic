@@ -201,38 +201,36 @@ class StreamDownloader:
             if resume_byte_pos > 0:
                 req_headers["Range"] = f"bytes={resume_byte_pos}-"
 
+        req_headers["Accept-Encoding"] = "identity"
         try:
-            with requests.get(url, headers=req_headers, stream=True, timeout=15) as resp:
-                if self.stop_requested.is_set():
-                    return False
-
-                if resp.status_code == 416:
-                    # Range not satisfiable, file might be complete
-                    part_path.replace(dest_path)
-                    return True
-
-                if resp.status_code not in (200, 206):
-                    # Direct retry without range
-                    req_headers.pop("Range", None)
-                    with requests.get(url, headers=req_headers, stream=True, timeout=15) as r_full:
-                        if self.stop_requested.is_set():
+            for attempt in range(2):
+                with requests.get(url, headers=req_headers, stream=True, timeout=(10, 45)) as resp:
+                    if self.stop_requested.is_set():
+                        return False
+                    if resp.status_code == 416 and resume_byte_pos and not attempt:
+                        req_headers.pop("Range", None)
+                        resume_byte_pos = 0
+                        continue
+                    if resp.status_code not in (200, 206):
+                        return False
+                    if resp.headers.get("Content-Type", "").lower().startswith(("text/", "application/json")):
+                        return False
+                    length = resp.headers.get("Content-Length")
+                    total = int(length) if length is not None else None
+                    offset = 0
+                    if resp.status_code == 206:
+                        match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", resp.headers.get("Content-Range", ""))
+                        if not match:
                             return False
-                        r_full.raise_for_status()
-                        return self._stream_to_disk(r_full, part_path, dest_path, progress, task_id, 0)
-
-                total_length = resp.headers.get("Content-Length")
-                if resp.status_code == 206:
-                    initial_offset = resume_byte_pos
-                    total_size = int(total_length) + resume_byte_pos if total_length else None
-                else:
-                    # Server returned 200 (full content from start)
-                    initial_offset = 0
-                    resume_byte_pos = 0
-                    total_size = int(total_length) if total_length else None
-
-                progress.update(task_id, total=total_size, completed=resume_byte_pos)
-                return self._stream_to_disk(resp, part_path, dest_path, progress, task_id, initial_offset)
-
+                        offset, end, size = map(int, match.groups())
+                        if offset != resume_byte_pos or end != size - 1 or offset > end:
+                            return False
+                        if total is not None and total != size - offset:
+                            return False
+                        total = size
+                    progress.update(task_id, total=total, completed=offset)
+                    return self._stream_to_disk(resp, part_path, dest_path, progress, task_id, offset, total)
+            return False
         except Exception as e:
             logger.error("DOWNLOAD", f"Download failed for {dest_path.name}: {e}")
             return False
@@ -244,7 +242,8 @@ class StreamDownloader:
         final_path: Path,
         progress: Progress,
         task_id: Any,
-        initial_offset: int
+        initial_offset: int,
+        expected_size: Optional[int],
     ) -> bool:
         chunk_size = 64 * 1024  # 64KB
         mode = "ab" if initial_offset > 0 else "wb"
@@ -267,6 +266,9 @@ class StreamDownloader:
                     if expected_time > elapsed:
                         time.sleep(expected_time - elapsed)
 
+        size = part_path.stat().st_size
+        if self.stop_requested.is_set() or not size or (expected_size is not None and size != expected_size):
+            return False
         part_path.replace(final_path)
         return True
 

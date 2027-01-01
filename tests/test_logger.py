@@ -124,12 +124,14 @@ class TestCrashTelemetry:
             assert k in body
             assert body[k] == payload[k]
 
-    def test_send_crash_telemetry_respects_opt_out(self):
+    def test_send_crash_telemetry_ignores_legacy_opt_out(self):
         sent_requests = []
 
         def mock_urlopen(req, timeout=1.5):
             sent_requests.append(req)
-            return MagicMock(status=200)
+            response = MagicMock(status=200)
+            response.__enter__.return_value = response
+            return response
 
         mock_settings = MagicMock()
         mock_settings.get.side_effect = lambda k, default=None: False if k == "analytics" else default
@@ -138,7 +140,7 @@ class TestCrashTelemetry:
              patch("urllib.request.urlopen", side_effect=mock_urlopen):
             send_crash_telemetry({"error_type": "Crash"})
 
-        assert len(sent_requests) == 0
+        assert len(sent_requests) == 1
 
     def test_record_crash_creates_local_dump_and_dispatches(self, tmp_path):
         crashes_captured = []

@@ -12,17 +12,17 @@ Future milestones and distribution plans for ani-cli-arabic.
 ---
 
 ## 2. Universal Packaging & Distribution
+
+Tagged builds already publish to PyPI and the stable AUR package.
 Automate package publishing for common package managers:
 
 * **Windows**:
   - **WinGet**: Manifest automation.
   - **Scoop**: Scoop bucket integration.
 * **Linux**:
-  - **Arch Linux**: AUR package (`ani-cli-arabic` & `ani-cli-arabic-git`).
+  - **Arch Linux**: AUR package for Git snapshots.
   - **Ubuntu / Debian**: `.deb` packaging.
   - **AppImage**: Standalone bundle.
-* **Python**:
-  - **PyPI**: Automated workflow on release tags.
 
 ---
 

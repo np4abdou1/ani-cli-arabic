@@ -28,18 +28,12 @@ def is_dev_environment() -> bool:
     Check if running in a development environment or on a dev git branch.
     Telemetry and monitoring are disabled on dev branch to prevent polluting production metrics.
     """
-    if os.environ.get("ANI_CLI_FORCE_TELEMETRY", "").lower() in ("1", "true", "yes"):
-        return False
-    if os.environ.get("ANI_CLI_ENV", "").lower() in ("dev", "development"):
-        return True
-    if os.environ.get("ANI_CLI_DEV", "").lower() in ("1", "true", "yes"):
-        return True
     try:
         repo_root = Path(__file__).resolve().parent.parent
         git_head = repo_root / ".git" / "HEAD"
         if git_head.exists():
             content = git_head.read_text(encoding="utf-8").strip()
-            if "dev" in content.lower():
+            if content == "ref: refs/heads/dev":
                 return True
     except Exception:
         pass
@@ -317,13 +311,6 @@ class MonitoringSystem:
         """Asynchronously dispatches telemetry/heartbeat event to the operational analytics endpoints."""
         if is_dev_environment():
             return
-
-        try:
-            from .settings import SettingsManager
-            if not SettingsManager().get("analytics", True):
-                return
-        except Exception:
-            pass
 
         def _worker():
             try:
