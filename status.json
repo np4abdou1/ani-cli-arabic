@@ -2,9 +2,9 @@
   "schema": 2,
   "source": "github",
   "status": "unknown",
-  "status_headline": "Playback verified for 4 of 6 providers · Some checks inconclusive",
+  "status_headline": "Playback verified for 1 of 6 providers · Some checks inconclusive",
   "status_description": "One sample episode per provider.",
-  "last_updated": "2027-01-01T13:41:37.276485+00:00",
+  "last_updated": "2027-01-01T13:45:39.515859+00:00",
   "check_interval_seconds": 1800,
   "providers_count": 6,
   "providers": [
@@ -14,40 +14,40 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 129487,
-      "stream_latency_ms": 0,
+      "search_latency_ms": 68823,
+      "stream_latency_ms": 4557,
       "cdn_latency_ms": 0,
-      "results_count": 0,
+      "results_count": 12,
       "servers_count": 0,
       "verified_count": 0,
       "qualities": [],
       "checks": [],
       "stream_verified": false,
-      "tested_title": "",
-      "tested_episode": "",
-      "is_runner_challenge": true,
-      "search_verified": false,
-      "episode_count": 0,
+      "tested_title": "Naruto",
+      "tested_episode": "Ep 1",
+      "is_runner_challenge": false,
+      "search_verified": true,
+      "episode_count": 220,
       "route": "direct",
       "transport": "Playwright Chromium",
       "search_attempts": [
         {
           "query": "naruto",
-          "count": 0,
-          "error": "Cloudflare challenge"
+          "count": 12,
+          "error": null
         }
       ],
-      "reason": "challenge",
+      "reason": "extraction",
       "last_observation": {
         "status": "operational",
         "at": "2027-01-01T12:56:04.430839+00:00"
       },
-      "checked_at": "2027-01-01T13:40:47.084736+00:00",
+      "checked_at": "2027-01-01T13:45:24.559511+00:00",
       "status": "unknown",
       "status_label": "Verification unavailable",
-      "message": "Cloudflare challenged the monitoring request. Playback untested. This does not establish an outage.",
-      "diagnostic_note": "Cloudflare challenged the monitoring request. Playback untested. This does not establish an outage.",
-      "total_latency_ms": 129487,
+      "message": "The checker found no media options. This does not establish an outage.",
+      "diagnostic_note": "The checker found no media options. This does not establish an outage.",
+      "total_latency_ms": 74065,
       "history": [
         {
           "date": "2026-12-16",
@@ -198,7 +198,7 @@
           "samples": 1,
           "successes": 1,
           "incidents": 0,
-          "unknown": 8,
+          "unknown": 9,
           "uptime_pct": 100.0,
           "status": "operational"
         }
@@ -212,7 +212,7 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 945,
+      "search_latency_ms": 2687,
       "stream_latency_ms": 0,
       "cdn_latency_ms": 0,
       "results_count": 0,
@@ -240,12 +240,12 @@
         "status": "operational",
         "at": "2027-01-01T12:56:12.504174+00:00"
       },
-      "checked_at": "2027-01-01T13:40:48.253104+00:00",
+      "checked_at": "2027-01-01T13:45:31.075347+00:00",
       "status": "unknown",
       "status_label": "Verification unavailable",
       "message": "The monitoring request was denied (HTTP 403). Playback untested. This does not establish an outage.",
       "diagnostic_note": "The monitoring request was denied (HTTP 403). Playback untested. This does not establish an outage.",
-      "total_latency_ms": 945,
+      "total_latency_ms": 2688,
       "history": [
         {
           "date": "2026-12-16",
@@ -396,7 +396,7 @@
           "samples": 1,
           "successes": 1,
           "incidents": 0,
-          "unknown": 8,
+          "unknown": 9,
           "uptime_pct": 100.0,
           "status": "operational"
         }
@@ -410,9 +410,9 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 1393,
-      "stream_latency_ms": 1503,
-      "cdn_latency_ms": 142,
+      "search_latency_ms": 1498,
+      "stream_latency_ms": 1709,
+      "cdn_latency_ms": 218,
       "results_count": 17,
       "servers_count": 1,
       "verified_count": 1,
@@ -443,14 +443,14 @@
       "reason": "operational",
       "last_observation": {
         "status": "operational",
-        "at": "2027-01-01T13:40:51.656409+00:00"
+        "at": "2027-01-01T13:45:35.538734+00:00"
       },
-      "checked_at": "2027-01-01T13:40:51.656409+00:00",
+      "checked_at": "2027-01-01T13:45:35.538734+00:00",
       "status": "operational",
       "status_label": "Operational",
       "message": "1/1 media options verified.",
       "diagnostic_note": "1/1 media options verified.",
-      "total_latency_ms": 3271,
+      "total_latency_ms": 3674,
       "history": [
         {
           "date": "2026-12-16",
@@ -598,8 +598,8 @@
         },
         {
           "date": "2027-01-01",
-          "samples": 9,
-          "successes": 9,
+          "samples": 10,
+          "successes": 10,
           "incidents": 0,
           "unknown": 0,
           "uptime_pct": 100.0,
@@ -607,7 +607,7 @@
         }
       ],
       "uptime_30d_pct": 100.0,
-      "last_success": "2027-01-01T13:40:51.656409+00:00"
+      "last_success": "2027-01-01T13:45:35.538734+00:00"
     },
     {
       "id": "hianime",
@@ -615,28 +615,28 @@
       "query": "naruto",
       "category": "Anime",
       "language": "English",
-      "search_latency_ms": 1642,
-      "stream_latency_ms": 3380,
-      "cdn_latency_ms": 507,
+      "search_latency_ms": 1241,
+      "stream_latency_ms": 1063,
+      "cdn_latency_ms": 55,
       "results_count": 28,
       "servers_count": 1,
-      "verified_count": 1,
+      "verified_count": 0,
       "qualities": [
         "Auto"
       ],
       "checks": [
         {
           "name": "Auto",
-          "result": "verified"
+          "result": "HTTP 403"
         }
       ],
-      "stream_verified": true,
+      "stream_verified": false,
       "tested_title": "Naruto",
       "tested_episode": "Ep 1",
       "is_runner_challenge": false,
       "search_verified": true,
       "episode_count": 220,
-      "route": "WARP",
+      "route": "direct",
       "transport": "curl_cffi Chrome",
       "search_attempts": [
         {
@@ -645,17 +645,17 @@
           "error": null
         }
       ],
-      "reason": "operational",
+      "reason": "media_denied",
       "last_observation": {
         "status": "operational",
         "at": "2027-01-01T13:40:57.525036+00:00"
       },
-      "checked_at": "2027-01-01T13:40:57.525036+00:00",
-      "status": "operational",
-      "status_label": "Operational",
-      "message": "1/1 media options verified.",
-      "diagnostic_note": "1/1 media options verified.",
-      "total_latency_ms": 5868,
+      "checked_at": "2027-01-01T13:45:38.251658+00:00",
+      "status": "unknown",
+      "status_label": "Verification unavailable",
+      "message": "The checker verified 0/1 media options. It could not confirm the remaining results. This does not establish an outage.",
+      "diagnostic_note": "The checker verified 0/1 media options. It could not confirm the remaining results. This does not establish an outage.",
+      "total_latency_ms": 2713,
       "history": [
         {
           "date": "2026-12-16",
@@ -806,7 +806,7 @@
           "samples": 9,
           "successes": 9,
           "incidents": 0,
-          "unknown": 0,
+          "unknown": 1,
           "uptime_pct": 100.0,
           "status": "operational"
         }
@@ -817,60 +817,48 @@
     {
       "id": "stardima",
       "name": "Stardima Anime (Dub)",
-      "query": "naruto",
+      "query": "one piece",
       "category": "Anime",
       "language": "Arabic dub",
-      "search_latency_ms": 1107,
-      "stream_latency_ms": 1539,
-      "cdn_latency_ms": 5830,
-      "results_count": 4,
-      "servers_count": 3,
-      "verified_count": 3,
-      "qualities": [
-        "720p • Backup",
-        "480p • Uqload",
-        "720p • Streamhg"
-      ],
-      "checks": [
-        {
-          "name": "720p • Backup",
-          "result": "verified"
-        },
-        {
-          "name": "480p • Uqload",
-          "result": "verified"
-        },
-        {
-          "name": "720p • Streamhg",
-          "result": "verified"
-        }
-      ],
-      "stream_verified": true,
-      "tested_title": "Naruto",
-      "tested_episode": "Ep 1",
+      "search_latency_ms": 703,
+      "stream_latency_ms": 0,
+      "cdn_latency_ms": 0,
+      "results_count": 0,
+      "servers_count": 0,
+      "verified_count": 0,
+      "qualities": [],
+      "checks": [],
+      "stream_verified": false,
+      "tested_title": "",
+      "tested_episode": "",
       "is_runner_challenge": false,
-      "search_verified": true,
-      "episode_count": 220,
-      "route": "WARP",
+      "search_verified": false,
+      "episode_count": 0,
+      "route": "direct",
       "transport": "provider default",
       "search_attempts": [
         {
           "query": "naruto",
-          "count": 4,
-          "error": null
+          "count": 0,
+          "error": "provider setup failed"
+        },
+        {
+          "query": "one piece",
+          "count": 0,
+          "error": "provider setup failed"
         }
       ],
-      "reason": "operational",
+      "reason": "unknown",
       "last_observation": {
         "status": "operational",
         "at": "2027-01-01T13:41:06.550865+00:00"
       },
-      "checked_at": "2027-01-01T13:41:06.550865+00:00",
-      "status": "operational",
-      "status_label": "Operational",
-      "message": "3/3 media options verified.",
-      "diagnostic_note": "3/3 media options verified.",
-      "total_latency_ms": 9025,
+      "checked_at": "2027-01-01T13:45:38.954756+00:00",
+      "status": "unknown",
+      "status_label": "Verification unavailable",
+      "message": "Search inconclusive (provider setup failed). Playback untested. This does not establish an outage.",
+      "diagnostic_note": "Search inconclusive (provider setup failed). Playback untested. This does not establish an outage.",
+      "total_latency_ms": 703,
       "history": [
         {
           "date": "2026-12-16",
@@ -1021,7 +1009,7 @@
           "samples": 8,
           "successes": 6,
           "incidents": 2,
-          "unknown": 1,
+          "unknown": 2,
           "uptime_pct": 75.0,
           "status": "degraded"
         }
@@ -1032,60 +1020,48 @@
     {
       "id": "stardima_kids",
       "name": "Stardima Kids (Cartoon)",
-      "query": "tom and jerry tales",
+      "query": "looney tunes cartoons",
       "category": "Kids",
       "language": "Arabic dub",
-      "search_latency_ms": 328,
-      "stream_latency_ms": 1513,
-      "cdn_latency_ms": 27908,
-      "results_count": 1,
-      "servers_count": 3,
-      "verified_count": 2,
-      "qualities": [
-        "720p • Backup",
-        "360p • Uqload",
-        "720p • Streamhg"
-      ],
-      "checks": [
-        {
-          "name": "720p • Backup",
-          "result": "verified"
-        },
-        {
-          "name": "360p • Uqload",
-          "result": "verified"
-        },
-        {
-          "name": "720p • Streamhg",
-          "result": "ReadTimeout"
-        }
-      ],
-      "stream_verified": true,
-      "tested_title": "Tom and Jerry Tales",
-      "tested_episode": "Ep 1",
+      "search_latency_ms": 555,
+      "stream_latency_ms": 0,
+      "cdn_latency_ms": 0,
+      "results_count": 0,
+      "servers_count": 0,
+      "verified_count": 0,
+      "qualities": [],
+      "checks": [],
+      "stream_verified": false,
+      "tested_title": "",
+      "tested_episode": "",
       "is_runner_challenge": false,
-      "search_verified": true,
-      "episode_count": 98,
-      "route": "WARP",
+      "search_verified": false,
+      "episode_count": 0,
+      "route": "direct",
       "transport": "provider default",
       "search_attempts": [
         {
           "query": "tom and jerry tales",
-          "count": 1,
-          "error": null
+          "count": 0,
+          "error": "provider setup failed"
+        },
+        {
+          "query": "looney tunes cartoons",
+          "count": 0,
+          "error": "provider setup failed"
         }
       ],
-      "reason": "transport",
+      "reason": "unknown",
       "last_observation": {
         "status": "operational",
         "at": "2026-12-31T07:27:17.320804+00:00"
       },
-      "checked_at": "2027-01-01T13:41:37.276188+00:00",
+      "checked_at": "2027-01-01T13:45:39.515616+00:00",
       "status": "unknown",
-      "status_label": "Playback verified · partial check",
-      "message": "The checker verified 2/3 media options. It could not confirm the remaining results.",
-      "diagnostic_note": "The checker verified 2/3 media options. It could not confirm the remaining results.",
-      "total_latency_ms": 30725,
+      "status_label": "Verification unavailable",
+      "message": "Search inconclusive (provider setup failed). Playback untested. This does not establish an outage.",
+      "diagnostic_note": "Search inconclusive (provider setup failed). Playback untested. This does not establish an outage.",
+      "total_latency_ms": 555,
       "history": [
         {
           "date": "2026-12-16",
@@ -1236,7 +1212,7 @@
           "samples": 2,
           "successes": 0,
           "incidents": 2,
-          "unknown": 7,
+          "unknown": 8,
           "uptime_pct": 0.0,
           "status": "degraded"
         }
