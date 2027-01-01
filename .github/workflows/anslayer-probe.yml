@@ -1,0 +1,46 @@
+name: Anslayer Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04, ubuntu-24.04-arm, windows-2025, windows-2022, windows-11-arm, macos-15, macos-15-intel, macos-14]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - name: Probe
+        shell: bash
+        run: |
+          echo "== ${{ matrix.os }}"
+          curl -s --max-time 12 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|colo|warp)=' || true
+          probe() {
+            local label="$1"; shift
+            local out hdr code title cf server
+            out=$(mktemp); hdr=$(mktemp)
+            code=$(curl -sk -o "$out" -D "$hdr" -w '%{http_code}' --max-time 15 "$@" || true)
+            title=$(grep -o '<title>[^<]*' "$out" 2>/dev/null | head -1 | tr -d '\r')
+            cf=$(grep -i '^cf-mitigated:' "$hdr" 2>/dev/null | head -1 | tr -d '\r')
+            server=$(grep -i '^server:' "$hdr" 2>/dev/null | head -1 | tr -d '\r')
+            echo "$label -> $code | $server | $cf | $title | markers=$(grep -Eo 'Attention Required|Sorry, you have been blocked|Error 1020|Just a moment|challenge-platform|error code: [0-9]+' "$out" 2>/dev/null | sort -u | tr '\n' ',')"
+            rm -f "$out" "$hdr"
+          }
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+          probe "root" -A "$UA" https://anslayer.com/
+          probe "api-get" -A "$UA" -H "Client-Id: android-app2" -H "Client-Secret: 7befba6263cc14c90d2f1d6da2c5cf9b251bfbbd" -H "Accept: application/json" "https://anslayer.com/anime/public/animes/get-published-animes?json=%7B%22list_type%22%3A%22anime_list%22%2C%22anime_name%22%3A%22naruto%22%2C%22limit%22%3A30%7D"
+          probe "api-check-server" -A "$UA" -H "Client-Id: android-app2" -H "Client-Secret: 7befba6263cc14c90d2f1d6da2c5cf9b251bfbbd" -H "Accept: application/json" "https://anslayer.com/anime/public/configs/check-server"
+          probe "http-root" -A "$UA" http://anslayer.com/
+          probe "sub-im" -A "$UA" https://im.anslayer.com/
+          probe "sub-s" -A "$UA" https://s.anslayer.com/
+          probe "sub-s1" -A "$UA" https://s1.anslayer.com/
+          probe "sub-s4" -A "$UA" https://s4.anslayer.com/
+          probe "sub-s5" -A "$UA" https://s5.anslayer.com/
+          probe "sub-sa" -A "$UA" https://sa.anslayer.com/
+          probe "a-reslayer" -A "$UA" https://a-reslayer.com/
+          probe "dns-origin-resolve" --resolve "anslayer.com:443:207.154.193.139" -A "$UA" https://anslayer.com/anime/public/configs/check-server
+          # IPv6 check
+          getent ahostsv6 anslayer.com >/dev/null 2>&1 && echo "ipv6=yes" || echo "ipv6=no"
