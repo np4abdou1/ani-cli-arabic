@@ -243,15 +243,6 @@ def update_pip(latest_ver: str, interactive: bool = False, force: bool = False) 
 
         res = subprocess.run(cmd, capture_output=True, text=True)
 
-        # Handle PEP 668 (externally-managed-environment on Arch/Debian/Ubuntu)
-        if res.returncode != 0 and "externally-managed-environment" in res.stderr:
-            console.print("[dim]System-managed Python environment detected; retrying with user override...[/dim]")
-            if "--user" not in cmd and not is_venv:
-                cmd.append("--user")
-            if "--break-system-packages" not in cmd:
-                cmd.append("--break-system-packages")
-            res = subprocess.run(cmd, capture_output=True, text=True)
-
         if res.returncode == 0:
             console.print(f"[green]✓ Successfully updated to v{latest_ver}.[/green]")
             if interactive and not force:
@@ -273,12 +264,14 @@ def update_binary(latest_ver: str, release_data: Dict[str, Any], interactive: bo
     console.print("[dim]Downloading executable update from GitHub...[/dim]\n")
 
     sys_name = platform.system()
-    target_name = "windows" if sys_name == "Windows" else "linux"
+    if sys_name not in ("Windows", "Linux") or release_data.get("tag_name", "").lstrip("v") != latest_ver:
+        return False
+    target_name = sys_name.lower()
     download_url = None
 
     for asset in release_data.get("assets", []):
         name = asset.get("name", "").lower()
-        if target_name in name and name.endswith((".exe" if sys_name == "Windows" else "")):
+        if target_name in name and (name.endswith(".exe") if sys_name == "Windows" else "." not in name):
             download_url = asset.get("browser_download_url")
             break
 
@@ -298,6 +291,9 @@ def update_binary(latest_ver: str, release_data: Dict[str, Any], interactive: bo
             for chunk in resp.iter_content(chunk_size=32768):
                 f.write(chunk)
 
+        if not temp_exe.stat().st_size or (asset.get("size") and temp_exe.stat().st_size != asset["size"]):
+            temp_exe.unlink()
+            return False
         if sys_name != "Windows":
             temp_exe.chmod(0o755)
 
@@ -305,7 +301,11 @@ def update_binary(latest_ver: str, release_data: Dict[str, Any], interactive: bo
         if old_exe.exists():
             old_exe.unlink(missing_ok=True)
         current_exe.rename(old_exe)
-        temp_exe.rename(current_exe)
+        try:
+            temp_exe.rename(current_exe)
+        except OSError:
+            old_exe.rename(current_exe)
+            raise
 
         console.print(f"[green]✓ Successfully replaced binary with v{latest_ver}.[/green]")
         if interactive and not force:
@@ -380,19 +380,19 @@ def perform_auto_update(timeout: float = 3.0) -> bool:
     """
     try:
         method = detect_install_method()
-        if method == "source":
+        if method in ("source", "system_package"):
             return False
 
+        release_data = None
         if method == "aur":
             latest_version = get_latest_aur_version(timeout=timeout)
+        elif method == "executable":
+            release_data = get_latest_github_release(timeout=timeout)
+            if not release_data or not release_data.get("assets"):
+                return False
+            latest_version = release_data.get("tag_name", "").lstrip("v")
         else:
             latest_version = get_latest_pypi_version(timeout=timeout)
-
-        release_data = None
-        if not latest_version:
-            release_data = get_latest_github_release(timeout=timeout)
-            if release_data:
-                latest_version = release_data.get("tag_name", "").lstrip("v")
 
         if not latest_version:
             return False

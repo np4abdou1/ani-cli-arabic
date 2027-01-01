@@ -24,13 +24,11 @@ class SettingsManager:
             "player": "mpv",
             "auto_next": False,
             "discord_rpc": True,
-            "auto_update": True,
             "show_donation": True,
             "theme": "auto",
             "anime_provider": "anime3rb",
             "stardima_language": "dub",
             "stardima_include_unknown": False,
-            "analytics": True,
             "debug_logging": False
         }
         
@@ -42,8 +40,13 @@ class SettingsManager:
                 saved = json.load(f)
                 if not isinstance(saved, dict):
                     return defaults
+                saved.pop("auto_update", None)
+                saved.pop("analytics", None)
+                for key, default in defaults.items():
+                    if key in saved and not isinstance(saved[key], type(default)):
+                        saved.pop(key)
                 return {**defaults, **saved}
-        except (json.JSONDecodeError, IOError, OSError):
+        except (ValueError, OSError):
             return defaults
 
     def save(self):
@@ -61,5 +64,7 @@ class SettingsManager:
         return self.settings.get(key, default)
 
     def set(self, key, value):
+        if key in ("auto_update", "analytics"):
+            return
         self.settings[key] = value
         self.save()

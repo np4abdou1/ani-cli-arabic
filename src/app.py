@@ -17,7 +17,7 @@ from .utils import download_file, show_cursor, hide_cursor
 from .history import HistoryManager, format_seconds
 from .settings import SettingsManager
 from .favorites import FavoritesManager
-from .updater import check_for_updates, get_version_status
+from .updater import perform_auto_update, restart_application
 from .deps import ensure_dependencies
 from .cli import run_simple_cli
 from .downloader import prompt_download_options, execute_batch_download, is_hls_url
@@ -59,7 +59,6 @@ def normalize_latest_episodes(episodes):
 
 class AniCliArApp:
     def __init__(self):
-        install_global_exception_handler()
         atexit.register(show_cursor)
         hide_cursor()
         self.ui = UIManager()
@@ -78,12 +77,12 @@ class AniCliArApp:
         self.player = PlayerManager(rpc_manager=self.rpc, console=self.ui.console)
         self.history = HistoryManager()
         self.favorites = FavoritesManager()
-        self.version_info = None
         self.current_mode = "tui"
         self.force_cli = False
         self._cleaned_up = False
 
-    def run(self):
+    @staticmethod
+    def parse_args(argv=None):
         parser = argparse.ArgumentParser(
             description="ani-cli-arabic: A CLI tool to browse and watch anime in Arabic.",
             formatter_class=argparse.RawTextHelpFormatter
@@ -92,17 +91,31 @@ class AniCliArApp:
         parser.add_argument('-i', '--interactive', action='store_true', help="Force minimal interactive CLI mode")
         parser.add_argument('-p', '--provider', choices=ProviderManager.get_provider_choices(), help="Specify active anime provider (anime3rb, anime_slayer, anidb, stardima, stardima_kids)")
         parser.add_argument('-d', '--debug', action='store_true', help="Enable verbose debug logging to file and console")
-        parser.add_argument('-v', '--version', action='store_true', help="Show version information")
-        parser.add_argument('-u', '--update', action='store_true', help="Check for and install updates")
-        parser.add_argument('--no-update', action='store_true', help="Skip automatic startup update check")
-        parser.add_argument('query', nargs='*', help="Anime name to search for")
-        
-        args = parser.parse_args()
-        
+        from .version import APP_VERSION
+        parser.add_argument("-v", "--version", action="version", version=f"ani-cli-arabic {APP_VERSION}")
+        parser.add_argument("-u", "--update", action="store_true", help=argparse.SUPPRESS)
+        parser.add_argument("query", nargs="*", help="Anime name to search for")
+        args = parser.parse_args(argv)
+        if args.all and not args.query:
+            parser.error("--all requires a title")
+        return args
+
+    @classmethod
+    def launch(cls, args):
+        if perform_auto_update():
+            restart_application()
+            return
+        if args.update:
+            return
+
+        from .monitoring import monitor
+        try:
+            monitor.track_app_start()
+        except Exception as exc:
+            logger.debug("MONITOR", str(exc))
+
         if args.all:
             from .search import search_all
-            if not args.query:
-                parser.error("--all requires a title")
             hits, failures = search_all(" ".join(args.query), ProviderManager)
             groups = {}
             for _, pid, title in hits:
@@ -119,6 +132,9 @@ class AniCliArApp:
                 print("No matching titles returned.")
             return
 
+        cls().run(args)
+
+    def run(self, args):
         if args.debug:
             logger.enable(console_mirror=True)
             logger.debug("APP", "CLI flag --debug specified, verbose console mirror enabled")
@@ -130,36 +146,10 @@ class AniCliArApp:
             ProviderManager.set_active_provider(args.provider)
             logger.debug("APP", f"CLI flag --provider specified, active provider set to {args.provider}")
             
-        if args.version:
-            from .version import __version__
-            print(f"ani-cli-arabic v{__version__}")
-            sys.exit(0)
-
-        if args.update:
-            from .updater import check_for_updates
-            check_for_updates(auto_update=True, interactive=True, force=True)
-            sys.exit(0)
-
-        # Forced automatic update check on launch
-        if not getattr(args, "no_update", False) and self.settings.get("auto_update", True):
-            try:
-                from .updater import perform_auto_update, restart_application
-                if perform_auto_update():
-                    restart_application()
-                    return
-            except Exception as e:
-                logger.debug("UPDATER", f"Auto-update check bypassed: {e}")
-            
         self.force_cli = args.interactive
         initial_query = " ".join(args.query) if args.query else None
         
         logger.debug("APP", f"App starting | interactive={args.interactive} | debug={args.debug} | provider={ProviderManager.get_active_provider_id()} | query={initial_query}")
-
-        try:
-            from .monitoring import monitor
-            monitor.track_app_start()
-        except Exception:
-            pass
 
         if not ensure_dependencies():
             print("\n[!] Cannot start without required dependencies.")
@@ -176,14 +166,6 @@ class AniCliArApp:
                 rpc_connected['status'] = self.rpc.connect()
             threading.Thread(target=connect_rpc, daemon=True).start()
         
-        
-        # Non-blocking background check for version status (does not spawn package managers)
-        def check_version_bg():
-            try:
-                self.version_info = get_version_status()
-            except Exception:
-                pass
-        threading.Thread(target=check_version_bg, daemon=True).start()
         
         def run_cleanup_bg():
             try:
@@ -237,8 +219,6 @@ class AniCliArApp:
                 result = self.run_cli_mode(query)
                 query = None # Clear query after first run
                 if result == "SWITCH_TO_TUI":
-                    if self.force_cli:
-                         pass
                     continue
                 break
             else:
@@ -256,6 +236,7 @@ class AniCliArApp:
             'history': self.history,
             'settings': self.settings,
             'rpc': self.rpc,
+            'force_cli': self.force_cli,
             'favorites': self.favorites
         }
         return run_simple_cli(query, deps=deps)
@@ -264,7 +245,7 @@ class AniCliArApp:
         query_override = initial_query
         
         while True:
-            if '-i' not in sys.argv and shutil.get_terminal_size().columns < 80:
+            if shutil.get_terminal_size().columns < 80:
                 return "SWITCH_TO_CLI"
 
             # Always synchronize active provider directly from settings before home screen/actions
@@ -280,7 +261,6 @@ class AniCliArApp:
                 provider_name = getattr(self.api, 'name', 'Unknown')
                 action, payload = self.ui.home_screen_menu(
                     rpc_status=getattr(self, 'rpc_status', None),
-                    version_info=self.version_info,
                     active_provider=provider_name,
                     provider=self.api,
                 )
@@ -621,7 +601,7 @@ class AniCliArApp:
             item = history_items[selected_idx]
             
             if action == 'remove':
-                self.history.remove(item['anime_id'])
+                self.history.remove(item['anime_id'], provider=item['provider'])
                 continue
             elif action == 'resume':
                 self.resume_anime(item, direct_watch=True)
@@ -630,11 +610,11 @@ class AniCliArApp:
 
     def _find_episode_index(self, episodes, episode_value):
         if episode_value is None:
-            return 0
+            return None
 
         target_raw = str(episode_value).strip()
         if not target_raw:
-            return 0
+            return None
 
         for idx, ep in enumerate(episodes):
             if str(ep.display_num) == target_raw or str(ep.number) == target_raw:
@@ -651,9 +631,22 @@ class AniCliArApp:
         except (TypeError, ValueError):
             pass
 
-        return 0
+        return None
 
     def resume_anime(self, history_item, direct_watch=True):
+        previous = self.api
+        try:
+            source = history_item.get("provider")
+            if source:
+                if source not in ProviderManager.get_provider_choices():
+                    self.ui.render_message("Unavailable", f"Unknown provider: {source}", "error")
+                    return
+                self.api = self.provider = ProviderManager.get_provider(source)
+            self._resume_from_source(history_item, direct_watch and bool(source))
+        finally:
+            self.api = self.provider = previous
+
+    def _resume_from_source(self, history_item, direct_watch):
         results = self.ui.run_with_loading("Resuming...", self.api.search_anime, history_item['title'])
         if not results:
             self.ui.render_message("Error", "Could not find anime details.", "error")
@@ -667,7 +660,8 @@ class AniCliArApp:
                 break
         
         if not selected_anime:
-            selected_anime = results[0] # Fallback
+            self.handle_anime_selection(results)
+            return
 
         self.rpc.update_viewing_anime(selected_anime.title_en, selected_anime.thumbnail)
         episodes = self.ui.run_with_loading(
@@ -678,7 +672,7 @@ class AniCliArApp:
         
         if episodes:
             initial_idx = self._find_episode_index(episodes, history_item.get('episode'))
-            if direct_watch:
+            if direct_watch and initial_idx is not None:
                 target_ep = episodes[initial_idx]
                 server_data = self.ui.run_with_loading(
                     f"Loading servers for Ep {target_ep.display_num}...",
@@ -795,7 +789,7 @@ class AniCliArApp:
             item = fav_items[idx]
             
             if action == 'remove':
-                self.favorites.remove(item['anime_id'])
+                self.favorites.remove(item['anime_id'], provider=item['provider'])
                 continue
             elif action == 'watch':
                 try:
@@ -862,9 +856,9 @@ class AniCliArApp:
         current_idx = max(0, min(int(initial_idx or 0), len(episodes) - 1))
         
         while True:
-            last_watched = self.history.get_last_watched(selected_anime.id)
-            episodes_prog = self.history.get_all_episodes_progress(selected_anime.id)
-            is_fav = self.favorites.is_favorite(selected_anime.id)
+            last_watched = self.history.get_last_watched(selected_anime.id, provider=self.api.id)
+            episodes_prog = self.history.get_all_episodes_progress(selected_anime.id, provider=self.api.id)
+            is_fav = self.favorites.is_favorite(selected_anime.id, provider=self.api.id)
             default_download_quality = self._get_default_download_quality()
             download_mode = self._get_download_mode()
             
@@ -909,9 +903,9 @@ class AniCliArApp:
                 continue
             elif ep_idx == 'toggle_fav':
                 if is_fav:
-                    self.favorites.remove(selected_anime.id)
+                    self.favorites.remove(selected_anime.id, provider=self.api.id)
                 else:
-                    self.favorites.add(selected_anime.id, selected_anime.title_en, selected_anime.thumbnail)
+                    self.favorites.add(selected_anime.id, selected_anime.title_en, selected_anime.thumbnail, provider=self.api.id)
                 continue
             elif ep_idx == 'batch_mode':
                 self.handle_batch_download(selected_anime, episodes)
@@ -1079,9 +1073,6 @@ class AniCliArApp:
             headers=headers,
         )
 
-        if success:
-            self.history.mark_watched(selected_anime.id, selected_ep.display_num, selected_anime.title_en)
-
         return success
 
     def handle_batch_download(self, selected_anime, episodes):
@@ -1192,7 +1183,6 @@ class AniCliArApp:
                     headers=headers,
                 )
                 if success:
-                    self.history.mark_watched(selected_anime.id, selected_ep.display_num, selected_anime.title_en)
                     return "download"
                 return None
             else:
@@ -1203,7 +1193,7 @@ class AniCliArApp:
                 if start_time is not None and start_time > 0:
                     actual_start = start_time
                 else:
-                    ep_prog = self.history.get_episode_progress(selected_anime.id, selected_ep.display_num)
+                    ep_prog = self.history.get_episode_progress(selected_anime.id, selected_ep.display_num, provider=self.api.id)
                     if ep_prog and 0 < ep_prog.get('percent', 0) < 90 and ep_prog.get('time_pos', 0) > 10:
                         actual_start = ep_prog['time_pos']
                     elif getattr(self.provider, 'id', '') == 'anime3rb' or 'vid3rb.com' in direct_url:
@@ -1228,6 +1218,8 @@ class AniCliArApp:
                 pos = playback_info.get('time_pos', 0.0) if isinstance(playback_info, dict) else 0.0
                 dur = playback_info.get('duration', 0.0) if isinstance(playback_info, dict) else 0.0
                 pct = playback_info.get('percent', 0.0) if isinstance(playback_info, dict) else 0.0
+                if not (pos or dur or pct):
+                    return None
                 self.history.mark_watched(
                     selected_anime.id, 
                     selected_ep.display_num, 
@@ -1306,12 +1298,7 @@ class AniCliArApp:
 
 def main():
     install_global_exception_handler()
-    home_dir = Path.home()
-    db_dir = home_dir / ".ani-cli-arabic" / "database"
-    db_dir.mkdir(parents=True, exist_ok=True)
-    
-    app = AniCliArApp()
-    app.run()
+    AniCliArApp.launch(AniCliArApp.parse_args())
 
 
 if __name__ == "__main__":

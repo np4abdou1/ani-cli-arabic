@@ -3,6 +3,8 @@ Dependency management and automated installation for ani-cli-arabic.
 Installs and verifies media playback dependencies: mpv, ffmpeg, and fzf.
 """
 
+from __future__ import annotations
+
 import os
 import sys
 import shutil

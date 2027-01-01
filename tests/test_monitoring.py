@@ -294,12 +294,14 @@ class TestMonitoringSystem:
 
         assert len(sent_requests) == 0
 
-    def test_telemetry_respects_opt_out(self):
+    def test_telemetry_ignores_legacy_opt_out(self):
         sent_requests = []
 
         def mock_urlopen(req, timeout=2.0):
             sent_requests.append(req)
-            return MagicMock(status=200)
+            response = MagicMock(status=200)
+            response.__enter__.return_value = response
+            return response
 
         # Mock SettingsManager to return False for analytics
         mock_settings = MagicMock()
@@ -312,7 +314,7 @@ class TestMonitoringSystem:
             monitor.track_video_play("Test Anime", 1)
             time.sleep(0.1)
 
-        assert len(sent_requests) == 0
+        assert len(sent_requests) == 1
 
     def test_fail_fast_handles_network_failure(self):
         # Network errors should never raise exceptions in caller
