@@ -17,7 +17,27 @@ permissions:
   contents: write
 
 jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Probe provider reachability
+        shell: bash
+        run: |
+          echo "== ${{ matrix.os }}"
+          curl -s --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(loc|colo|warp)=' || true
+          for u in https://anime3rb.com/ https://anslayer.com/ https://anslayer.com/anime/public/animes/get-published-animes; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36" "$u" || true)
+            echo "$u -> $code"
+          done
+          ls -d "/Applications/Google Chrome.app" 2>/dev/null || true
+          command -v google-chrome || true
+
   check-providers:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
