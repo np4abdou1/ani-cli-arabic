@@ -65,9 +65,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: browser-diagnostics
-          path: |
-            challenge-*.png
-            player-debug.html
+          path: challenge-*.png
           if-no-files-found: ignore
           retention-days: 1
 

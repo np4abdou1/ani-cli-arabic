@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 import json
 import os
+import re
 import sys
 import time
 from urllib.parse import urlencode, urlsplit
@@ -145,6 +146,11 @@ class ChromiumSession(BrowserSession):
 
     def request(self, method, url, **kwargs):
         parsed = urlsplit(url)
+        if (f"{parsed.scheme}://{parsed.netloc}" != self.origin and method == "GET"
+                and parsed.netloc == "video.vid3rb.com" and "/player/" in parsed.path
+                and not parsed.path.rstrip("/").endswith("/sources")
+                and not kwargs.get("stream")):
+            return self._player_request(url)
         if (f"{parsed.scheme}://{parsed.netloc}" != self.origin or kwargs.get("stream")
                 or method not in ("GET", "POST")):
             return super().request(method, url, **kwargs)
@@ -166,6 +172,70 @@ class ChromiumSession(BrowserSession):
         if category:
             self.denied = response
         return response
+
+    def _player_request(self, url):
+        """Load a protected player page in a real tab and capture its sources XHR."""
+        debug = os.getenv("ANI_CHROMIUM_DEBUG") == "1"
+        found = []
+        aux = self.page.context.new_page()
+
+        def on_response(response):
+            try:
+                if "/sources" in response.url and "/player/" in response.url:
+                    found.append(response)
+            except Exception:
+                pass
+
+        aux.on("response", on_response)
+        try:
+            try:
+                aux.goto(url, wait_until="domcontentloaded", timeout=30000)
+            except Exception as exc:
+                if debug:
+                    print(f"Chromium player open failed ({type(exc).__name__})", flush=True)
+            deadline = time.monotonic() + self.challenge_seconds
+            last_click = 0.0
+            inline = None
+            while time.monotonic() < deadline:
+                if found:
+                    break
+                try:
+                    html = aux.content() or ""
+                    if re.search(r"video_sources\s*=\s*\[\s*\{", html):
+                        inline = html
+                        break
+                except Exception:
+                    pass
+                if time.monotonic() - last_click >= 4:
+                    if self._click_turnstile(aux):
+                        last_click = time.monotonic()
+                aux.wait_for_timeout(1200)
+            response = None
+            for item in reversed(found):
+                try:
+                    text = item.text()
+                except Exception:
+                    continue
+                if item.status == 200 and text:
+                    response = BrowserResponse(200, {"content-type": "application/json"}, text)
+                    break
+            if debug:
+                status = getattr(found[-1], "status", None) if found else None
+                print(f"Chromium player sources status={status} captured={len(found)} inline={bool(inline)}", flush=True)
+            if response:
+                return response
+            if inline:
+                return BrowserResponse(200, {"content-type": "text/html"}, inline)
+            try:
+                fallback = aux.content() or ""
+            except Exception:
+                fallback = ""
+            return BrowserResponse(200, {"content-type": "text/html"}, fallback) if fallback else BrowserResponse(403, {}, "")
+        finally:
+            try:
+                aux.close()
+            except Exception:
+                pass
 
     def _open_origin(self):
         self._open = True
@@ -304,10 +374,11 @@ class ChromiumSession(BrowserSession):
         except Exception:
             pass
 
-    def _click_turnstile(self):
+    def _click_turnstile(self, page=None):
         """Click the Turnstile checkbox inside the challenge iframe."""
+        page = page or self.page
         try:
-            frame = self.page.locator('iframe[src*="challenges.cloudflare.com"]').first
+            frame = page.locator('iframe[src*="challenges.cloudflare.com"]').first
             if not frame.count():
                 return False
             box = frame.bounding_box()
@@ -318,11 +389,11 @@ class ChromiumSession(BrowserSession):
         x = box["x"] + min(17.0, box["width"] / 2)
         y = box["y"] + min(30.0, box["height"] / 2)
         try:
-            mouse = self.page.mouse
+            mouse = page.mouse
             mouse.move(x - 40, y + 12, steps=10)
-            self.page.wait_for_timeout(250)
+            page.wait_for_timeout(250)
             mouse.move(x, y, steps=6)
-            self.page.wait_for_timeout(150)
+            page.wait_for_timeout(150)
             mouse.click(x, y)
             return True
         except Exception:

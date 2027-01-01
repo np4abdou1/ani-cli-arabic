@@ -7,7 +7,6 @@ rich Arabic/English metadata, exact episode titles, and zero external infrastruc
 import json
 import re
 import os
-import pathlib
 import socket
 import ssl
 import threading
@@ -660,6 +659,15 @@ class AnimeAPI:
         if not player_html:
             return []
 
+        stripped = player_html.strip()
+        if stripped.startswith("["):
+            try:
+                parsed = json.loads(stripped)
+                if isinstance(parsed, list) and any(isinstance(x, dict) and x.get("src") for x in parsed):
+                    return parsed
+            except Exception:
+                pass
+
         # Tier 1: video_sources declaration (var/let/const/window.video_sources = [...])
         for vs in re.findall(r'(?:video_sources\s*=\s*)?(\[\s*\{.*?\}\s*\])', player_html, re.DOTALL):
             if "src" in vs and ("1080" in vs or "720" in vs or "480" in vs or "video/mp4" in vs):
@@ -780,18 +788,7 @@ class AnimeAPI:
             if r_player.status_code == 200:
                 sources = self._extract_player_sources(r_player.text)
             if debug:
-                html = r_player.text
-                try:
-                    pathlib.Path("player-debug.html").write_text(html, encoding="utf-8")
-                except Exception:
-                    pass
-                low = html.lower()
-                scripts = re.findall(r'<script[^>]+src=["\']([^"\']+)', html)[:8]
-                title = re.search(r'<title[^>]*>([^<]{0,120})', html)
-                print(f"Anime3rb debug player status={r_player.status_code} len={len(html)} sources={len(sources)} "
-                      f"title={(title.group(1) if title else '')!r} scripts={scripts} "
-                      f"m3u8={low.count('m3u8')} mp4={low.count('.mp4')} videosources={low.count('video_sources')} "
-                      f"videojs={low.count('videojs')} jwplayer={low.count('jwplayer')} app={low.count('?????')}", flush=True)
+                print(f"Anime3rb debug player status={r_player.status_code} len={len(r_player.text)} sources={len(sources)}", flush=True)
 
             # Optional proxy fallback (e.g. for datacenter VPS environments where Cloudflare blocks server IPs)
             custom_proxy = os.environ.get("TOR_PROXY") or os.environ.get("ALL_PROXY") or os.environ.get("HTTPS_PROXY")
