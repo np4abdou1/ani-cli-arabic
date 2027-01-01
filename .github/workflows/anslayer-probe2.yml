@@ -1,0 +1,37 @@
+name: Anslayer Probe 2
+
+on:
+  workflow_dispatch:
+
+jobs:
+  tor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Block details and Tor test
+        shell: bash
+        run: |
+          echo "== direct"
+          curl -s --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|colo|warp)=' || true
+          curl -s --max-time 15 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36" https://anslayer.com/ -o /tmp/direct.html || true
+          echo "direct status/size: $(wc -c < /tmp/direct.html)"
+          sed -e 's/<[^>]*>/\n/g' /tmp/direct.html | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' | head -30
+          echo "== tor install"
+          sudo apt-get update -qq >/dev/null 2>&1
+          sudo apt-get install -y -qq tor >/dev/null 2>&1
+          (tor --SocksPort 9050 --Log "notice stdout" > /tmp/tor.log 2>&1 &)
+          for i in $(seq 1 40); do
+            if grep -q "Bootstrapped 100%" /tmp/tor.log 2>/dev/null; then break; fi
+            sleep 1
+          done
+          grep -E "Bootstrapped|error|warn" /tmp/tor.log | tail -5
+          echo "== tor exit trace"
+          curl -s --max-time 25 --socks5-hostname 127.0.0.1:9050 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|colo|warp)=' || true
+          for path in "/" "/anime/public/configs/check-server" "/anime/public/animes/get-published-animes?json=%7B%22list_type%22%3A%22anime_list%22%2C%22anime_name%22%3A%22naruto%22%2C%22limit%22%3A30%7D"; do
+            out=$(mktemp); hdr=$(mktemp)
+            code=$(curl -sk --max-time 35 --socks5-hostname 127.0.0.1:9050 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36" -H "Client-Id: android-app2" -H "Client-Secret: 7befba6263cc14c90d2f1d6da2c5cf9b251bfbbd" -H "Accept: application/json" -o "$out" -D "$hdr" -w '%{http_code}' "https://anslayer.com${path}" || true)
+            title=$(grep -o '<title>[^<]*' "$out" 2>/dev/null | head -1 || true)
+            cf=$(grep -i '^cf-mitigated:' "$hdr" 2>/dev/null | head -1 || true)
+            echo "tor $path -> $code | $cf | $title | bytes=$(wc -c < "$out") | head=$(head -c 80 "$out" | tr '\n' ' ')"
+            rm -f "$out" "$hdr"
+          done
