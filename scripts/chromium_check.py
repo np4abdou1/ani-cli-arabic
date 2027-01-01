@@ -184,15 +184,15 @@ class ChromiumSession(BrowserSession):
 
     def _page_is_challenge(self):
         try:
-            if "just a moment" in (self.page.title() or "").lower():
-                return True
+            title = (self.page.title() or "").lower()
         except Exception:
+            return True
+        if "just a moment" in title or "attention required" in title:
             return True
         try:
-            html = self.page.content() or ""
+            return "_cf_chl_opt" in (self.page.content() or "")[:20000]
         except Exception:
             return True
-        return "_cf_chl_opt" in html or "/cdn-cgi/challenge-platform/" in html
 
     def _wait_for_page_clearance(self):
         deadline = time.monotonic() + self.challenge_seconds

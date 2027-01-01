@@ -17,6 +17,43 @@ permissions:
   contents: write
 
 jobs:
+  warp-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "curl-cffi>=0.17,<0.18" "requests[socks]" patchright
+      - name: WARP
+        id: warp
+        continue-on-error: true
+        timeout-minutes: 4
+        run: bash scripts/setup_warp.sh
+      - name: Warp browser test
+        env:
+          ANI_HEALTH_BROWSER: '1'
+          ANI_HEALTH_CHROMIUM: '1'
+          ANI_CHROMIUM_ROUTE: warp
+          ANI_HEALTH_PROXY: ${{ steps.warp.outputs.proxy }}
+          ANI_CHROMIUM_DEBUG: '1'
+          ANI_CHROMIUM_CHALLENGE_SECONDS: '25'
+        run: |
+          cat > /tmp/warptest.py <<'PY'
+          import sys
+          sys.path.insert(0, ".")
+          from scripts import check_providers as h
+          for cfg in h.PROVIDERS_TO_TEST:
+              if cfg["id"] in ("anime3rb", "anime_slayer"):
+                  r = h.check_provider(cfg, {})
+                  print("WARPTEST", r["id"], r["status"], r["reason"], r["message"], r["verified_count"], r["servers_count"], flush=True)
+          PY
+          xvfb-run -a -s "-screen 0 1920x1080x24" python /tmp/warptest.py
+
   check-providers:
     runs-on: macos-15
     timeout-minutes: 15
