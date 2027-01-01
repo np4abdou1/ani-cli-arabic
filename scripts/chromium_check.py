@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 import json
 import os
+import sys
 import time
 from urllib.parse import urlencode, urlsplit
 
@@ -42,6 +43,17 @@ EGRESS_PROFILES = {
     "SE": ("sv-SE", "Europe/Stockholm"), "SG": ("en-SG", "Asia/Singapore"),
     "TH": ("th-TH", "Asia/Bangkok"), "TR": ("tr-TR", "Europe/Istanbul"),
     "US": ("en-US", "America/New_York"), "VN": ("vi-VN", "Asia/Ho_Chi_Minh"),
+}
+US_TIMEZONES = {
+    "SJC": "America/Los_Angeles", "LAX": "America/Los_Angeles", "SEA": "America/Los_Angeles",
+    "PDX": "America/Los_Angeles", "SMF": "America/Los_Angeles", "LAS": "America/Los_Angeles",
+    "PHX": "America/Phoenix", "SLC": "America/Denver", "DEN": "America/Denver",
+    "ORD": "America/Chicago", "DFW": "America/Chicago", "IAH": "America/Chicago",
+    "MSP": "America/Chicago", "DTW": "America/Chicago", "AUS": "America/Chicago",
+    "ATL": "America/New_York", "MIA": "America/New_York", "IAD": "America/New_York",
+    "EWR": "America/New_York", "JFK": "America/New_York", "BOS": "America/New_York",
+    "PHL": "America/New_York", "CLT": "America/New_York", "MCO": "America/New_York",
+    "HNL": "Pacific/Honolulu", "ANC": "America/Anchorage",
 }
 _profiles = {}
 STEALTH_SCRIPT = """
@@ -103,10 +115,20 @@ def _egress_profile(proxy):
         trace = curl_requests.get("https://www.cloudflare.com/cdn-cgi/trace", **options).text
         fields = dict(line.split("=", 1) for line in trace.splitlines() if "=" in line)
         locale, zone = EGRESS_PROFILES.get(fields.get("loc", ""), (locale, zone))
+        if fields.get("loc") == "US":
+            zone = US_TIMEZONES.get(fields.get("colo", ""), zone)
     except Exception:
         pass
     _profiles[key] = (locale, zone)
     return locale, zone
+
+
+def _default_headless():
+    if sys.platform == "darwin":
+        return "0"
+    if os.name == "nt":
+        return "1"
+    return "0" if os.getenv("DISPLAY") else "1"
 
 
 class ChromiumSession(BrowserSession):
@@ -353,7 +375,7 @@ def chromium_provider(pid):
 
     proxy = os.getenv("ANI_HEALTH_PROXY")
     options = {
-        "headless": os.getenv("ANI_CHROMIUM_HEADLESS", "0" if os.getenv("DISPLAY") else "1") == "1",
+        "headless": os.getenv("ANI_CHROMIUM_HEADLESS", _default_headless()) == "1",
         "args": ["--disable-blink-features=AutomationControlled", "--disable-dev-shm-usage",
                  "--no-first-run", "--no-default-browser-check"],
     }

@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       chromium_route:
-        description: Network for Anime3rb and Anime Slayer
+        description: Network for browser checks
         type: choice
-        options: [warp, direct]
-        default: warp
+        options: [direct, warp]
+        default: direct
 
 concurrency: provider-status
 
@@ -17,28 +17,8 @@ permissions:
   contents: write
 
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Probe provider reachability
-        shell: bash
-        run: |
-          echo "== ${{ matrix.os }}"
-          curl -s --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(loc|colo|warp)=' || true
-          for u in https://anime3rb.com/ https://anslayer.com/ https://anslayer.com/anime/public/animes/get-published-animes; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36" "$u" || true)
-            echo "$u -> $code"
-          done
-          ls -d "/Applications/Google Chrome.app" 2>/dev/null || true
-          command -v google-chrome || true
-
   check-providers:
-    if: false
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     timeout-minutes: 15
 
     steps:
@@ -54,35 +34,18 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt "curl-cffi>=0.17,<0.18" "requests[socks]"
-
-      - name: Install browser automation
-        run: |
-          python -m pip install patchright playwright
-          python -m playwright install chromium --no-shell
-          command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb xauth)
-
-      - name: Verify Cloudflare WARP in proxy mode
-        id: warp
-        continue-on-error: true
-        timeout-minutes: 4
-        run: bash scripts/setup_warp.sh
-
-      - name: Report unavailable proxy
-        if: steps.warp.outcome != 'success'
-        run: echo "::warning::WARP setup failed. All measurements will be labeled direct."
+          pip install -r requirements.txt "curl-cffi>=0.17,<0.18" "requests[socks]" patchright
 
       - name: Restore observed history and check providers
         env:
           ANI_HEALTH_BROWSER: '1'
           ANI_HEALTH_CHROMIUM: '1'
-          ANI_CHROMIUM_ROUTE: ${{ inputs.chromium_route || 'warp' }}
-          ANI_HEALTH_PROXY: ${{ steps.warp.outputs.proxy }}
+          ANI_CHROMIUM_ROUTE: ${{ inputs.chromium_route || 'direct' }}
           ANI_CHROMIUM_DEBUG: '1'
         run: |
           git fetch origin status-data
           git show FETCH_HEAD:status.json > status.json
-          xvfb-run -a -s "-screen 0 1920x1080x24" python scripts/check_providers.py --source github
+          python scripts/check_providers.py --source github
           python - <<'PY'
           import json
           from pathlib import Path
