@@ -236,7 +236,7 @@ class AniCliWrapper:
 
         start_time = 0.0
         ep_prog = self.history.get_episode_progress(anime.id, ep.display_num, provider=self.api.id)
-        if ep_prog and 0 < ep_prog.get('percent', 0) < 90 and ep_prog.get('time_pos', 0) > 10:
+        if ep_prog and not ep_prog.get('completed') and ep_prog.get('percent', 0) < 90 and ep_prog.get('time_pos', 0) > 10:
             start_time = ep_prog['time_pos']
         elif getattr(self.api, 'id', '') == 'anime3rb' or 'vid3rb.com' in direct_url:
             start_time = 5.0
@@ -267,7 +267,7 @@ class AniCliWrapper:
         dur = playback_info.get('duration', 0.0) if isinstance(playback_info, dict) else 0.0
         pct = playback_info.get('percent', 0.0) if isinstance(playback_info, dict) else 0.0
 
-        if not (pos or dur or pct):
+        if not (pos or pct):
             return False
         self.history.mark_watched(
             anime.id,

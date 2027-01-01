@@ -1,4 +1,3 @@
-import json
 import sys
 from pathlib import Path
 from datetime import datetime
@@ -8,17 +7,15 @@ from .storage import atomic_write_json, library_key, load_library, provider_id
 
 def format_seconds(seconds: Optional[float]) -> str:
     """Format seconds into HH:MM:SS or MM:SS format."""
-    if not seconds or seconds < 0:
-        return "00:00"
     try:
-        sec_int = int(round(float(seconds)))
+        sec_int = max(0, int(round(float(seconds))))
         hours = sec_int // 3600
         minutes = (sec_int % 3600) // 60
         secs = sec_int % 60
         if hours > 0:
             return f"{hours:02d}:{minutes:02d}:{secs:02d}"
         return f"{minutes:02d}:{secs:02d}"
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         return "00:00"
 
 
@@ -56,18 +53,18 @@ class HistoryManager:
 
         try:
             time_pos = round(float(raw.get('time_pos') or 0.0), 1)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             time_pos = 0.0
 
         try:
             duration = round(float(raw.get('duration') or 0.0), 1)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             duration = 0.0
 
         try:
             percent = int(round(float(raw.get('percent') or 0)))
             percent = max(0, min(100, percent))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             percent = 0
 
         completed = bool(raw.get('completed', False)) or (percent >= 90)
@@ -84,7 +81,7 @@ class HistoryManager:
                         e_time = round(float(ep_v.get('time_pos') or 0.0), 1)
                         e_dur = round(float(ep_v.get('duration') or 0.0), 1)
                         e_pct = max(0, min(100, int(round(float(ep_v.get('percent') or 0)))))
-                    except (ValueError, TypeError):
+                    except (ValueError, TypeError, OverflowError):
                         e_time, e_dur, e_pct = 0.0, 0.0, 0
                     episodes_prog[str(ep_k)] = {
                         'time_pos': e_time,
@@ -136,12 +133,12 @@ class HistoryManager:
 
         try:
             t_pos = round(float(time_pos or 0.0), 1)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             t_pos = 0.0
 
         try:
             dur = round(float(duration or 0.0), 1)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             dur = 0.0
 
         if percent <= 0 and dur > 0 and t_pos > 0:
@@ -149,7 +146,7 @@ class HistoryManager:
 
         try:
             percent_val = max(0, min(100, int(round(float(percent or 0)))))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             percent_val = 0
 
         completed = percent_val >= 90 or (dur > 0 and dur - t_pos < 30)
@@ -260,7 +257,7 @@ class HistoryManager:
             duration = float(data.get('duration') or 0.0)
             try:
                 percent = int(float(data.get('percent') or 0))
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 percent = 0
             completed = bool(data.get('completed', False)) or (percent >= 90)
 

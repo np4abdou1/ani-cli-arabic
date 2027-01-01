@@ -1194,7 +1194,7 @@ class AniCliArApp:
                     actual_start = start_time
                 else:
                     ep_prog = self.history.get_episode_progress(selected_anime.id, selected_ep.display_num, provider=self.api.id)
-                    if ep_prog and 0 < ep_prog.get('percent', 0) < 90 and ep_prog.get('time_pos', 0) > 10:
+                    if ep_prog and not ep_prog.get('completed') and ep_prog.get('percent', 0) < 90 and ep_prog.get('time_pos', 0) > 10:
                         actual_start = ep_prog['time_pos']
                     elif getattr(self.provider, 'id', '') == 'anime3rb' or 'vid3rb.com' in direct_url:
                         # Skip 5-second intro bumper for Anime3rb provider only
@@ -1218,7 +1218,7 @@ class AniCliArApp:
                 pos = playback_info.get('time_pos', 0.0) if isinstance(playback_info, dict) else 0.0
                 dur = playback_info.get('duration', 0.0) if isinstance(playback_info, dict) else 0.0
                 pct = playback_info.get('percent', 0.0) if isinstance(playback_info, dict) else 0.0
-                if not (pos or dur or pct):
+                if not (pos or pct):
                     return None
                 self.history.mark_watched(
                     selected_anime.id, 

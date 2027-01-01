@@ -202,3 +202,15 @@ def test_unsatisfied_range_retries_full_file(tmp_path):
         assert StreamDownloader().download("https://example.invalid", path, MagicMock(), 0)
     assert "Range" not in get.call_args.kwargs["headers"]
     assert path.read_bytes() == b"full"
+
+
+def test_mpv_launch_failure_restores_terminal():
+    from src.player import PlayerManager
+    with patch("src.player.MpvTracker") as tracker, \
+         patch("src.player.subprocess.run", side_effect=FileNotFoundError), \
+         patch("src.utils.restore_terminal_for_input"), patch("src.utils.show_cursor"), \
+         patch("src.utils.enter_raw_mode_after_input") as restore, patch("src.utils.hide_cursor"):
+        with pytest.raises(FileNotFoundError):
+            PlayerManager()._play_mpv("https://example.invalid", "Title", "mpv")
+        tracker.return_value.stop.assert_called_once()
+        restore.assert_called_once()

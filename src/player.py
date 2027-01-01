@@ -452,12 +452,14 @@ class PlayerManager:
         vlc_args.append(url)
         
         t_start = time.time()
-        subprocess.run(
+        result = subprocess.run(
             vlc_args,
             check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL
         )
+        if result.returncode:
+            return {}
         elapsed = time.time() - t_start
         return {'time_pos': start_time + elapsed, 'duration': 0.0, 'percent': 0.0, 'completed': False}
 
@@ -506,7 +508,9 @@ class PlayerManager:
         args.append(url)
         
         t_start = time.time()
-        subprocess.run(args, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        result = subprocess.run(args, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode:
+            return {}
         elapsed = time.time() - t_start
         return {'time_pos': start_time + elapsed, 'duration': 0.0, 'percent': 0.0, 'completed': False}
 
@@ -555,7 +559,9 @@ class PlayerManager:
         args.append(url)
         
         t_start = time.time()
-        subprocess.run(args, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        result = subprocess.run(args, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode:
+            return {}
         elapsed = time.time() - t_start
         return {'time_pos': start_time + elapsed, 'duration': 0.0, 'percent': 0.0, 'completed': False}
 
@@ -606,7 +612,9 @@ class PlayerManager:
             args.extend(['--'] + mpv_args)
 
         t_start = time.time()
-        subprocess.run(args, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        result = subprocess.run(args, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode:
+            return {}
         elapsed = time.time() - t_start
         return {'time_pos': start_time + elapsed, 'duration': 0.0, 'percent': 0.0, 'completed': False}
 
@@ -710,31 +718,27 @@ class PlayerManager:
         show_cursor()
 
         tracker = MpvTracker(sock_path)
-        tracker.start()
-
-        logger.log_player("MPV", mpv_args)
-        t_start = time.time()
-        result = subprocess.run(
-            mpv_args,
-            check=False,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            text=True
-        )
-        duration = time.time() - t_start
-        logger.log_player("MPV", mpv_args, exit_code=result.returncode, duration=duration)
-        if result.returncode != 0 and result.stderr:
-            logger.error("MPV", f"Player error output: {result.stderr.strip()}")
-        
-        tracker.stop()
-        enter_raw_mode_after_input()
-        hide_cursor()
-
-        if not is_win and os.path.exists(sock_path):
-            try:
-                os.remove(sock_path)
-            except Exception:
-                pass
+        try:
+            tracker.start()
+            logger.log_player("MPV", mpv_args)
+            started = time.monotonic()
+            result = subprocess.run(
+                mpv_args, check=False, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE, text=True, errors="replace",
+            )
+            logger.log_player("MPV", mpv_args, exit_code=result.returncode,
+                              duration=time.monotonic() - started)
+            if result.returncode and result.stderr:
+                logger.error("MPV", f"Player error output: {result.stderr.strip()}")
+        finally:
+            tracker.stop()
+            enter_raw_mode_after_input()
+            hide_cursor()
+            if not is_win:
+                try:
+                    os.remove(sock_path)
+                except OSError:
+                    pass
 
         if result.returncode != 0:
             if self.console:
@@ -742,6 +746,7 @@ class PlayerManager:
                 self.console.print(Text("⚠ Stream closed or unreachable. Select another server if playback failed.", style="bold yellow"))
                 time.sleep(1.0)
 
+            return {}
         return tracker.state
 
     def _play_mpc(self, url: str, title: str, mpc_path: str = None):
@@ -759,9 +764,13 @@ class PlayerManager:
             '/close'
         ]
         
-        subprocess.run(
+        started = time.monotonic()
+        result = subprocess.run(
             mpc_args,
             check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL
         )
+        if result.returncode:
+            return {}
+        return {"time_pos": time.monotonic() - started, "duration": 0.0, "percent": 0.0}
