@@ -280,7 +280,13 @@ Open Settings (<kbd>c</kbd> or <kbd>O</kbd>) from the main menu at any time to c
 * **Discord Rich Presence**: Toggle live Discord status activity on or off.
 * **Theme Color**: Preview and switch across 17 terminal color palettes instantly.
 * **Download Directory**: Configure your custom local folder for batch downloads.
-* **Analytics & Updates**: Toggle anonymous health telemetry or auto-update notifications.
+### Automatic updates and monitoring
+
+Supported installations check for and apply updates at startup without an in-app prompt. Source checkouts and system-managed Python packages remain under their existing package manager or Git workflow. Help and version commands do not start application services.
+
+Monitoring runs automatically in production. Launch reports include a persistent device fingerprint, operating system, Python and client versions, and a timestamp. A heartbeat runs every three minutes. Crash diagnostics include exception messages and tracebacks, which may contain local paths. Playback events are not reported. There is no switch for monitoring or automatic updates. Earlier values of `analytics` and `auto_update` are ignored.
+
+History and favorites are scoped to the source provider. On migration, existing database files are copied to `*.pre-migration.json` under `~/.ani-cli-arabic/database/`. Records with no known provider remain available for manual selection.
 
 ---
 
@@ -336,4 +342,4 @@ Licensed under the **GNU General Public License v3.0**. See the [LICENSE](LICENS
 
 Run `ani-cli-arabic --all "Naruto"` or `ani-cli-arabic --all "ناروتو"` to list matches with their source IDs. Use `ani-cli-arabic --provider animeify "Naruto"` to open a source. Matching uses normalized titles and a small curated multilingual alias list. Titles are grouped for display only. Episode IDs stay local to the selected source.
 
-Playback checks the selected media and tries other links for the same episode if validation fails. The scheduled check samples episode one from each provider. Unknown checks are excluded from measured success rates. Run `python -m pytest tests` for regression coverage or `python scripts/check_providers.py` for live checks.
+Playback checks the selected media and tries other links for the same episode if validation fails. The scheduled check samples episode one from each provider. Unknown checks are excluded from measured success rates. Run `python -m pytest tests --ignore=tests/test_stardima_live.py -k "not TestScrapersLiveSanity"` for regression coverage or `python scripts/check_providers.py` for live checks.
