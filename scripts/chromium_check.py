@@ -17,11 +17,7 @@ from src.check_transport import BrowserSession, denial
 CHALLENGE_MARKERS = (
     "_cf_chl_opt",
     "/cdn-cgi/challenge-platform",
-    "challenge-stage",
-    "challenge-running",
     "just a moment",
-    "attention required",
-    "checking your browser",
 )
 ALLOWED_HEADERS = ("client-id", "client-secret", "accept", "content-type",
                    "x-livewire", "x-csrf-token", "x-requested-with")
@@ -152,7 +148,13 @@ class ChromiumSession(BrowserSession):
     def _open_origin(self):
         self._open = True
         try:
-            self.page.goto(self.origin + "/", wait_until="domcontentloaded", timeout=30000)
+            response = self.page.goto(self.origin + "/", wait_until="domcontentloaded", timeout=30000)
+            if os.getenv("ANI_CHROMIUM_DEBUG") == "1":
+                status = getattr(response, "status", None)
+                headers = getattr(response, "headers", None)
+                headers = headers if isinstance(headers, dict) else {}
+                print(f"Chromium {self.origin} open status={status} "
+                      f"mitigated={headers.get('cf-mitigated')!r} title={self._title()!r}", flush=True)
         except Exception as exc:
             print(f"Chromium {self.origin} open failed ({type(exc).__name__})", flush=True)
 
@@ -175,16 +177,27 @@ class ChromiumSession(BrowserSession):
     def _retry_challenge(self, method, url, kwargs, response):
         deadline = time.monotonic() + self.challenge_seconds
         attempt = 0
+        last_click = 0.0
+        debug = os.getenv("ANI_CHROMIUM_DEBUG") == "1"
         while challenge_response(response) and time.monotonic() < deadline:
             attempt += 1
-            clicked = self._click_turnstile()
-            if os.getenv("ANI_CHROMIUM_DEBUG") == "1":
+            clicked = False
+            if time.monotonic() - last_click >= 4:
+                clicked = self._click_turnstile()
+                if clicked:
+                    last_click = time.monotonic()
+            if debug and (attempt <= 3 or clicked):
                 print(f"Chromium {self.origin} challenge attempt {attempt} clicked={clicked} "
                       f"title={self._title()!r} frames={self._frame_hosts()}", flush=True)
-            self.page.wait_for_timeout(1500)
+                print(f"Chromium {self.origin} frame state {self._frame_state()}", flush=True)
+                if attempt in (1, 3):
+                    self._screenshot(f"attempt{attempt}")
+            self.page.wait_for_timeout(2000)
             response = self._fetch(method, url, kwargs)
-            if os.getenv("ANI_CHROMIUM_DEBUG") == "1" and response.status_code >= 400:
+            if debug and response.status_code >= 400:
                 print(f"Chromium {self.origin} challenge diagnostic {_diagnostic(response)}", flush=True)
+            if clicked:
+                self._screenshot(f"afterclick{attempt}")
         return response
 
     def _title(self):
@@ -205,6 +218,38 @@ class ChromiumSession(BrowserSession):
             pass
         return sorted(hosts)
 
+    def _frame_state(self):
+        state = []
+        try:
+            state.append(self.page.evaluate("""() => [...document.querySelectorAll('iframe')].map(f => {
+                const box = f.getBoundingClientRect();
+                return [(f.src || '').slice(0, 110), Math.round(box.x), Math.round(box.y),
+                        Math.round(box.width), Math.round(box.height)];
+            })"""))
+        except Exception as exc:
+            state.append(type(exc).__name__)
+        try:
+            for frame in self.page.frames:
+                if "challenges.cloudflare.com" in (frame.url or ""):
+                    state.append(frame.evaluate("""() => ({
+                        size: [innerWidth, innerHeight],
+                        inputs: document.querySelectorAll('input').length,
+                        text: (document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').slice(0, 140),
+                        html: document.body ? document.body.innerHTML.replace(/\\s+/g, ' ').slice(0, 260) : '',
+                    })"""))
+        except Exception as exc:
+            state.append(type(exc).__name__)
+        return repr(state)[:700]
+
+    def _screenshot(self, tag):
+        if os.getenv("ANI_CHROMIUM_DEBUG") != "1":
+            return
+        try:
+            host = urlsplit(self.origin).netloc
+            self.page.screenshot(path=f"challenge-{host}-{tag}.png", timeout=5000)
+        except Exception:
+            pass
+
     def _click_turnstile(self):
         try:
             frames = list(self.page.frames)
@@ -219,12 +264,12 @@ class ChromiumSession(BrowserSession):
             try:
                 box = frame.locator('input[type="checkbox"]')
                 if box.count():
-                    box.first.click(timeout=1200)
+                    box.first.click(timeout=1500)
                     return True
             except Exception:
                 pass
             try:
-                frame.locator("body").click(position={"x": 30, "y": 32}, timeout=1200)
+                frame.locator("body").click(position={"x": 30, "y": 32}, timeout=1500)
                 return True
             except Exception:
                 continue
