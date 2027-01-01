@@ -101,7 +101,7 @@ def test_denied_search_is_not_an_empty_catalog(monkeypatch):
     p.search_anime.return_value = []
     monkeypatch.setattr(ProviderManager, "get_provider", lambda pid: p)
     result = health.check_provider(health.PROVIDERS_TO_TEST[0], {})
-    assert result["status"] == "blocked" and "403" in result["message"]
+    assert result["status"] == "unknown" and "403" in result["message"]
     assert result["uptime_30d_pct"] is None
     p.search_anime.assert_called_once_with("naruto")
     p.get_episodes.assert_not_called()
@@ -173,3 +173,48 @@ def test_chromium_direct_comparison_keeps_other_providers_on_warp(monkeypatch):
             assert "ANI_HEALTH_PROXY" not in os.environ
     with health.provider_network("hianime"):
         assert os.environ["ANI_HEALTH_PROXY"] == proxy
+
+
+@pytest.mark.parametrize("error,reason", [
+    ("HTTP 429", "rate_limited"), ("HTTP 403", "search_denied"), ("Cloudflare challenge", "challenge")
+])
+def test_denial_category_is_inconclusive(monkeypatch, error, reason):
+    provider = Mock()
+    provider.api.search_error = error
+    provider.search_anime.return_value = []
+    monkeypatch.setattr(ProviderManager, "get_provider", lambda pid: provider)
+    result = health.check_provider(health.PROVIDERS_TO_TEST[0], {})
+    assert result["reason"] == reason
+    assert result["status"] == "unknown"
+    assert result["status_label"] == "Verification unavailable"
+    assert result["uptime_30d_pct"] is None
+    assert not result["stream_verified"]
+
+def test_denial_preserves_verified_observation(monkeypatch):
+    provider = Mock()
+    provider.api.search_error = "HTTP 403"
+    provider.search_anime.return_value = []
+    monkeypatch.setattr(ProviderManager, "get_provider", lambda pid: provider)
+    previous = {"status": "operational", "stream_verified": True, "checked_at": "2026-12-01T12:00:00Z"}
+    for _ in range(2):
+        previous = health.check_provider(health.PROVIDERS_TO_TEST[0], previous)
+        assert previous["status"] == "unknown"
+        assert previous["last_observation"] == {"status": "operational", "at": "2026-12-01T12:00:00Z"}
+        assert previous["uptime_30d_pct"] is None
+
+
+@pytest.mark.parametrize("state", ["HTTP 403", "HTTP 429", "ReadTimeout", "unrecognized media"])
+def test_inconclusive_media_is_not_downtime(monkeypatch, state):
+    provider = Mock()
+    provider.search_anime.return_value = [AnimeResult("42", "Naruto")]
+    provider.get_episodes.return_value = [Mock(number="1")]
+    provider.get_streaming_servers.return_value = {"Qualities": [
+        QualityOption("HD", direct_url="https://example.invalid/1"),
+        QualityOption("SD", direct_url="https://example.invalid/2"),
+    ]}
+    monkeypatch.setattr(ProviderManager, "get_provider", lambda pid: provider)
+    monkeypatch.setattr(health, "probe", Mock(side_effect=["verified", state]))
+    result = health.check_provider(health.PROVIDERS_TO_TEST[0], {})
+    assert result["status"] == "unknown"
+    assert result["verified_count"] == 1
+    assert result["uptime_30d_pct"] is None

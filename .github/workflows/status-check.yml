@@ -61,6 +61,19 @@ jobs:
           git fetch origin status-data
           git show FETCH_HEAD:status.json > status.json
           python scripts/check_providers.py --source github
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("status.json").read_text())
+          providers = report["providers"]
+          assert len({p["id"] for p in providers}) == report["providers_count"] > 0
+          for p in providers:
+              assert p["status"] in {"operational", "unknown", "degraded", "outage"}
+              if p["status"] == "operational":
+                  assert p["verified_count"] == p["servers_count"] > 0
+              if p["reason"] in {"challenge", "search_denied", "media_denied", "rate_limited", "transport"}:
+                  assert p["status"] == "unknown"
+          PY
 
       - name: Publish measured status
         run: |

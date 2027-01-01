@@ -97,10 +97,26 @@ def _check_provider(config, previous, stack):
     result["route"] = "WARP" if (browser or pid.startswith("stardima")) and os.environ.get("ANI_HEALTH_PROXY") else "direct"
     result["transport"] = "curl_cffi Chrome" if browser else "provider default"
 
-    def finish(status, message):
+    def finish(status, message, reason=None):
+        result["reason"] = reason or status
+        last = previous.get("last_observation")
+        if not last and previous.get("status") == "operational" and previous.get("checked_at"):
+            last = {"status": previous["status"], "at": previous["checked_at"]}
+        if not last and previous.get("last_success"):
+            last = {"status": "operational", "at": previous["last_success"]}
         now = datetime.now(timezone.utc)
+        if status != "unknown":
+            last = {"status": status, "at": now.isoformat()}
+        result["last_observation"] = last
+        label = status.title()
+        if status == "unknown":
+            if result["verified_count"]:
+                label = "Playback verified · partial check"
+            else:
+                label = "Verification unavailable"
+                message += " This does not establish an outage."
         days, ratio = history(previous, status, now)
-        result.update(checked_at=now.isoformat(), status=status, status_label=status.title(), message=message,
+        result.update(checked_at=now.isoformat(), status=status, status_label=label, message=message,
                       diagnostic_note=message, total_latency_ms=elapsed(start),
                       history=days, uptime_30d_pct=ratio,
                       last_success=now.isoformat() if status == "operational" else previous.get("last_success"))
@@ -131,12 +147,14 @@ def _check_provider(config, previous, stack):
                 break
             if error == "Cloudflare challenge":
                 result["is_runner_challenge"] = True
-                return finish("blocked", "Cloudflare challenged the search request. Playback untested.")
-            if error in ("HTTP 401", "HTTP 403", "HTTP 429"):
-                return finish("blocked", f"Search denied ({error}). Playback untested.")
+                return finish("unknown", "Cloudflare challenged the monitoring request. Playback untested.", "challenge")
+            if error == "HTTP 429":
+                return finish("unknown", "Search rate limited (HTTP 429). Playback untested.", "rate_limited")
+            if error in ("HTTP 401", "HTTP 403"):
+                return finish("unknown", f"The monitoring request was denied ({error}). Playback untested.", "search_denied")
         if not title:
             if any(a["count"] for a in result["search_attempts"]):
-                return finish("degraded", "Neither sample returned a unique exact match.")
+                return finish("unknown", "Neither sample returned a unique exact match.")
             reason = error or "no matching results"
             return finish("unknown", f"Search inconclusive ({reason}). Playback untested.")
         result.update(tested_title=title.title_en, search_verified=True)
@@ -144,7 +162,7 @@ def _check_provider(config, previous, stack):
         result["episode_count"] = len(episodes)
         episode = next((e for e in episodes if str(e.number) in ("1", "1.0", "01")), None)
         if not episode:
-            return finish("degraded", "Episode 1 unavailable.")
+            return finish("unknown", "The checker could not locate episode 1.", "episode_missing")
         result["tested_episode"] = "Ep 1"
         t = time.monotonic()
         data = provider.get_streaming_servers(title.id, episode.number, title.type) or {}
@@ -152,7 +170,7 @@ def _check_provider(config, previous, stack):
         result.update(servers_count=len(options), stream_latency_ms=elapsed(t),
                       qualities=[q.name for q in options])
         if not options:
-            return finish("degraded", "No media options returned.")
+            return finish("unknown", "The checker found no media options.", "extraction")
         t = time.monotonic()
         for q in options:
             url = q.direct_url or (data.get("CurrentEpisode") or {}).get(q.server_key)
@@ -170,15 +188,23 @@ def _check_provider(config, previous, stack):
             result["verified_count"] += int(state == "verified")
         count = result["verified_count"]
         result.update(cdn_latency_ms=elapsed(t), stream_verified=count > 0)
-        if count == 0 and all(c["result"] in ("HTTP 403", "HTTP 429") for c in result["checks"]):
-            return finish("blocked", "Media requests denied from this runner.")
-        if count == 0 and all(c["result"] in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "SSLError", "Timeout", "ProxyError")
-                              for c in result["checks"]):
-            return finish("unknown", "The checker could not reach the media server.")
-        if count == 0 and previous.get("status") in ("degraded", "outage") and previous.get("checks") and previous.get("verified_count") == 0:
-            return finish("outage", "No verified media in consecutive checks.")
+        states = {c["result"] for c in result["checks"]}
+        uncertain = states - {"verified", "HTTP 404", "HTTP 410", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504"}
+        if uncertain:
+            if "HTTP 429" in states:
+                reason = "rate_limited"
+            elif states & {"HTTP 401", "HTTP 403"}:
+                reason = "media_denied"
+            elif states & {"invalid URL", "empty playlist", "unrecognized media", "playlist depth exceeded"}:
+                reason = "invalid_media"
+            else:
+                reason = "transport"
+            return finish("unknown", f"The checker verified {count}/{len(options)} media options. "
+                          "It could not confirm the remaining results.", reason)
+        if count == 0 and previous.get("reason") == "media_unavailable" and previous.get("status") in ("degraded", "outage") and previous.get("checks") and previous.get("verified_count") == 0:
+            return finish("outage", "No verified media in consecutive checks.", "media_unavailable")
         return finish("operational" if count == len(options) else "degraded",
-                      f"{count}/{len(options)} media options verified.")
+                      f"{count}/{len(options)} media options verified.", "media_unavailable" if not count else None)
     except Exception as exc:
         return finish("unknown", f"Check incomplete ({type(exc).__name__}).")
 
@@ -196,14 +222,22 @@ def main():
         r = check_provider(config, old.get(config["id"], {}))
         print(r["id"], r["route"], r["status"], r["message"], flush=True)
         results.append(r)
+        if os.getenv("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
+                summary.write(f"- **{r['id']}** {r['status']} ({r['reason']}) · "
+                              f"{r['verified_count']}/{r['servers_count']} verified · {r['route']}\n")
     states = {r["status"] for r in results}
+    playable = sum(bool(r["stream_verified"]) for r in results)
+    summary = f"Playback verified for {playable} of {len(results)} providers"
+    if "unknown" in states:
+        summary += " · Some checks inconclusive"
     status = ("operational" if states == {"operational"} else
               "major_outage" if "outage" in states else
-              "unknown" if states <= {"unknown", "blocked"} else "degraded")
+              "degraded" if "degraded" in states else "unknown")
     payload = dict(schema=2, source=args.source, status=status,
                    status_headline={"operational": "All sampled streams verified",
                                     "major_outage": "Repeated media failures",
-                                    "unknown": "Checks unavailable",
+                                    "unknown": summary,
                                     "degraded": "Some checks failed or are incomplete"}[status],
                    status_description="One sample episode per provider.",
                    last_updated=datetime.now(timezone.utc).isoformat(),
