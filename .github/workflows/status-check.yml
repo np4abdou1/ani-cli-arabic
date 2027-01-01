@@ -58,6 +58,7 @@ jobs:
           ANI_HEALTH_CHROMIUM: '1'
           ANI_CHROMIUM_ROUTE: ${{ inputs.chromium_route || 'warp' }}
           ANI_HEALTH_PROXY: ${{ steps.warp.outputs.proxy }}
+          ANI_CHROMIUM_DEBUG: '1'
         run: |
           git fetch origin status-data
           git show FETCH_HEAD:status.json > status.json

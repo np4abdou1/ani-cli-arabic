@@ -137,6 +137,8 @@ class ChromiumSession(BrowserSession):
         if not self._open:
             self._open_origin()
         response = self._fetch(method, url, kwargs)
+        if os.getenv("ANI_CHROMIUM_DEBUG") == "1" and response.status_code >= 400:
+            print(f"Chromium {self.origin} {method} diagnostic {_diagnostic(response)}", flush=True)
         if challenge_response(response):
             response = self._retry_challenge(method, url, kwargs, response)
         category = denial(response)
@@ -172,17 +174,42 @@ class ChromiumSession(BrowserSession):
 
     def _retry_challenge(self, method, url, kwargs, response):
         deadline = time.monotonic() + self.challenge_seconds
+        attempt = 0
         while challenge_response(response) and time.monotonic() < deadline:
-            self._click_turnstile()
+            attempt += 1
+            clicked = self._click_turnstile()
+            if os.getenv("ANI_CHROMIUM_DEBUG") == "1":
+                print(f"Chromium {self.origin} challenge attempt {attempt} clicked={clicked} "
+                      f"title={self._title()!r} frames={self._frame_hosts()}", flush=True)
             self.page.wait_for_timeout(1500)
             response = self._fetch(method, url, kwargs)
+            if os.getenv("ANI_CHROMIUM_DEBUG") == "1" and response.status_code >= 400:
+                print(f"Chromium {self.origin} challenge diagnostic {_diagnostic(response)}", flush=True)
         return response
+
+    def _title(self):
+        try:
+            return (self.page.title() or "")[:80]
+        except Exception:
+            return "unavailable"
+
+    def _frame_hosts(self):
+        hosts = set()
+        try:
+            for frame in self.page.frames:
+                try:
+                    hosts.add(urlsplit(frame.url).netloc or "about:blank")
+                except Exception:
+                    hosts.add("unknown")
+        except Exception:
+            pass
+        return sorted(hosts)
 
     def _click_turnstile(self):
         try:
             frames = list(self.page.frames)
         except Exception:
-            return
+            return False
         for frame in frames:
             try:
                 if "challenges.cloudflare.com" not in (frame.url or ""):
@@ -193,14 +220,29 @@ class ChromiumSession(BrowserSession):
                 box = frame.locator('input[type="checkbox"]')
                 if box.count():
                     box.first.click(timeout=1200)
-                    return
+                    return True
             except Exception:
                 pass
             try:
                 frame.locator("body").click(position={"x": 30, "y": 32}, timeout=1200)
-                return
+                return True
             except Exception:
                 continue
+        return False
+
+
+def _diagnostic(response):
+    """Short, non-sensitive classification of a rejected response for CI logs."""
+    headers = response.headers if isinstance(response.headers, dict) else {}
+    body = response.text if isinstance(response.text, str) else ""
+    lower = body[:40000].lower()
+    markers = [m for m in ("_cf_chl_opt", "challenge-platform", "cf-turnstile", "captcha",
+                           "error 1020", "access denied", "blocked", "forbidden", "just a moment",
+                           "verify you are human", "cloudflare") if m in lower]
+    preview = " ".join(body[:160].split())
+    return (f"status={response.status_code} mitigated={headers.get('cf-mitigated')!r} "
+            f"type={str(headers.get('content-type', '')).split(';')[0]!r} "
+            f"len={len(body)} markers={markers} preview={preview!r}")
 
 
 def _launch(pw, options, channel):
