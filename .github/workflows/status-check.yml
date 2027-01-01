@@ -36,10 +36,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt "curl-cffi>=0.17,<0.18" "requests[socks]"
 
-      - name: Install Playwright and full Chromium
+      - name: Install browser automation
         run: |
-          python -m pip install playwright
+          python -m pip install patchright playwright
           python -m playwright install chromium --no-shell
+          command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb xauth)
 
       - name: Verify Cloudflare WARP in proxy mode
         id: warp
@@ -60,7 +61,7 @@ jobs:
         run: |
           git fetch origin status-data
           git show FETCH_HEAD:status.json > status.json
-          python scripts/check_providers.py --source github
+          xvfb-run -a -s "-screen 0 1920x1080x24" python scripts/check_providers.py --source github
           python - <<'PY'
           import json
           from pathlib import Path

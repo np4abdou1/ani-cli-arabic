@@ -136,31 +136,87 @@ def test_proxy_scope_restored(monkeypatch):
     assert os.environ["HTTPS_PROXY"] == "original"
 
 
-def test_chromium_uses_original_denial_and_stops():
+class FakePage:
+    def __init__(self, fetch_results=None):
+        self.goto_calls = []
+        self.fetch_calls = []
+        self.fetch_results = list(fetch_results or [])
+        self.wait_calls = 0
+        self.frames = []
+
+    def goto(self, url, **kwargs):
+        self.goto_calls.append(url)
+        return None
+
+    def evaluate(self, script, arg):
+        self.fetch_calls.append(arg)
+        if self.fetch_results:
+            return self.fetch_results.pop(0)
+        return {"status_code": 200, "headers": {"content-type": "application/json"},
+                "text": '{"response":[]}'}
+
+    def wait_for_timeout(self, milliseconds):
+        self.wait_calls += 1
+
+
+def test_chromium_uses_original_denial_and_stops(monkeypatch):
     from scripts.chromium_check import ChromiumSession
-    page = Mock()
-    page.goto.return_value = Mock(status=403, headers={"cf-mitigated": "challenge"})
-    page.goto.return_value.text.return_value = "denied"
+    monkeypatch.setenv("ANI_CHROMIUM_CHALLENGE_SECONDS", "0")
+    challenge = {"status_code": 403, "headers": {"cf-mitigated": "challenge"},
+                 "text": "Just a moment... _cf_chl_opt"}
+    page = FakePage(fetch_results=[dict(challenge), dict(challenge)])
     with ChromiumSession(page, "https://anime3rb.com") as client:
         response = client.get("https://anime3rb.com/")
         assert response.status_code == 403
         assert client.get("https://anime3rb.com/titles") is response
-        assert page.goto.call_count == 1
+    assert page.goto_calls == ["https://anime3rb.com/"]
+    assert len(page.fetch_calls) == 1
+    assert page.wait_calls == 0
 
 
 def test_chromium_scopes_catalog_requests_and_encodes_parameters():
     from scripts.chromium_check import ChromiumSession
-    page = Mock()
-    page.goto.return_value = Mock(status=200, headers={"content-type": "application/json"})
-    page.goto.return_value.text.return_value = '{"response":[]}'
+    page = FakePage()
     with ChromiumSession(page, "https://anslayer.com") as client:
         result = client.get("https://anslayer.com/catalog", params={"q": "a & b"})
-        assert page.goto.call_args.args[0] == "https://anslayer.com/catalog?q=a+%26+b"
+        assert page.goto_calls == ["https://anslayer.com/"]
+        assert page.fetch_calls[0]["url"] == "https://anslayer.com/catalog?q=a+%26+b"
         assert result.json() == {"response": []}
         with patch("src.check_transport.BrowserSession.request") as other:
             client.get("https://example.org/video")
             other.assert_called_once()
-        assert page.goto.call_count == 1
+    assert len(page.fetch_calls) == 1
+
+
+def test_chromium_waits_for_challenge_to_clear(monkeypatch):
+    from scripts.chromium_check import ChromiumSession
+    monkeypatch.setenv("ANI_CHROMIUM_CHALLENGE_SECONDS", "5")
+    challenge = {"status_code": 403, "headers": {},
+                 "text": "<title>Just a moment...</title> _cf_chl_opt"}
+    verified = {"status_code": 200, "headers": {"content-type": "application/json"}, "text": '{"ok":true}'}
+    page = FakePage(fetch_results=[dict(challenge), dict(challenge), verified])
+    with ChromiumSession(page, "https://anime3rb.com") as client:
+        response = client.get("https://anime3rb.com/titles", params={"q": "naruto"})
+        assert response.status_code == 200 and response.json() == {"ok": True}
+    assert page.wait_calls == 2
+    assert len(page.fetch_calls) == 3
+    assert page.fetch_calls[0]["url"] == "https://anime3rb.com/titles?q=naruto"
+
+
+def test_chromium_clicks_turnstile_checkbox(monkeypatch):
+    from scripts.chromium_check import ChromiumSession
+    monkeypatch.setenv("ANI_CHROMIUM_CHALLENGE_SECONDS", "5")
+    checkbox = Mock()
+    checkbox.count.return_value = 1
+    frame = Mock(url="https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/123")
+    frame.locator.return_value = checkbox
+    challenge = {"status_code": 403, "headers": {"cf-mitigated": "challenge"}, "text": ""}
+    verified = {"status_code": 200, "headers": {}, "text": "ok"}
+    page = FakePage(fetch_results=[dict(challenge), verified])
+    page.frames = [frame]
+    with ChromiumSession(page, "https://anime3rb.com") as client:
+        assert client.get("https://anime3rb.com/titles").status_code == 200
+    checkbox.first.click.assert_called_once()
 
 
 def test_chromium_direct_comparison_keeps_other_providers_on_warp(monkeypatch):
