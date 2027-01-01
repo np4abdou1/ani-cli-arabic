@@ -23,10 +23,10 @@ jobs:
             local out hdr code title cf server
             out=$(mktemp); hdr=$(mktemp)
             code=$(curl -sk -o "$out" -D "$hdr" -w '%{http_code}' --max-time 15 "$@" || true)
-            title=$(grep -o '<title>[^<]*' "$out" 2>/dev/null | head -1 | tr -d '\r')
-            cf=$(grep -i '^cf-mitigated:' "$hdr" 2>/dev/null | head -1 | tr -d '\r')
-            server=$(grep -i '^server:' "$hdr" 2>/dev/null | head -1 | tr -d '\r')
-            echo "$label -> $code | $server | $cf | $title | markers=$(grep -Eo 'Attention Required|Sorry, you have been blocked|Error 1020|Just a moment|challenge-platform|error code: [0-9]+' "$out" 2>/dev/null | sort -u | tr '\n' ',')"
+            title=$(grep -o '<title>[^<]*' "$out" 2>/dev/null | head -1 | tr -d '\r' || true)
+            cf=$(grep -i '^cf-mitigated:' "$hdr" 2>/dev/null | head -1 | tr -d '\r' || true)
+            server=$(grep -i '^server:' "$hdr" 2>/dev/null | head -1 | tr -d '\r' || true)
+            echo "$label -> $code | $server | $cf | $title | markers=$( { grep -Eo 'Attention Required|Sorry, you have been blocked|Error 1020|Just a moment|challenge-platform|error code: [0-9]+' "$out" 2>/dev/null || true; } | sort -u | tr '\n' ',' )"
             rm -f "$out" "$hdr"
           }
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
