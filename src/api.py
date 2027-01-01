@@ -754,7 +754,10 @@ class AnimeAPI:
                 if r.status_code != 200:
                     return None
 
+            debug = os.getenv("ANI_CHROMIUM_DEBUG") == "1"
             player_url = self._extract_player_url(r.text)
+            if debug:
+                print(f"Anime3rb debug ep status={r.status_code} len={len(r.text)} player={bool(player_url)} host={urlparse(player_url).netloc if player_url else ''}", flush=True)
             if not player_url:
                 return None
 
@@ -762,7 +765,12 @@ class AnimeAPI:
                 "Referer": "https://anime3rb.com/",
                 **DEFAULT_HEADERS
             }
-            r_player = s.get(player_url, headers=player_headers, timeout=6)
+            try:
+                r_player = s.get(player_url, headers=player_headers, timeout=6)
+            except Exception as exc:
+                if debug:
+                    print(f"Anime3rb debug player error={type(exc).__name__}", flush=True)
+                raise
             if r_player.status_code == 429:
                 time.sleep(0.6)
                 r_player = s.get(player_url, headers=player_headers, timeout=6)
@@ -770,6 +778,8 @@ class AnimeAPI:
             sources = []
             if r_player.status_code == 200:
                 sources = self._extract_player_sources(r_player.text)
+            if debug:
+                print(f"Anime3rb debug player status={r_player.status_code} len={len(r_player.text)} sources={len(sources)} preface={r_player.text[:120]!r}", flush=True)
 
             # Optional proxy fallback (e.g. for datacenter VPS environments where Cloudflare blocks server IPs)
             custom_proxy = os.environ.get("TOR_PROXY") or os.environ.get("ALL_PROXY") or os.environ.get("HTTPS_PROXY")
