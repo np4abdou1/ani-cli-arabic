@@ -136,17 +136,54 @@ def test_proxy_scope_restored(monkeypatch):
     assert os.environ["HTTPS_PROXY"] == "original"
 
 
+class FakeLocator:
+    def __init__(self, box):
+        self.first = self
+        self._box = box
+
+    def count(self):
+        return 1 if self._box else 0
+
+    def bounding_box(self):
+        return self._box
+
+
+class FakeMouse:
+    def __init__(self):
+        self.moves = []
+        self.clicks = []
+
+    def move(self, x, y, steps=1):
+        self.moves.append((x, y, steps))
+
+    def click(self, x, y):
+        self.clicks.append((x, y))
+
+
 class FakePage:
-    def __init__(self, fetch_results=None):
+    def __init__(self, fetch_results=None, box=None):
         self.goto_calls = []
         self.fetch_calls = []
         self.fetch_results = list(fetch_results or [])
         self.wait_calls = 0
         self.frames = []
+        self.mouse = FakeMouse()
+        self.box = box
+        self.goto_response = None
+        self.titles = []
 
     def goto(self, url, **kwargs):
         self.goto_calls.append(url)
-        return None
+        return self.goto_response
+
+    def locator(self, selector):
+        return FakeLocator(self.box)
+
+    def title(self):
+        return self.titles.pop(0) if self.titles else "Anime3rb"
+
+    def content(self):
+        return "<html>real page</html>"
 
     def evaluate(self, script, arg):
         self.fetch_calls.append(arg)
@@ -206,17 +243,27 @@ def test_chromium_waits_for_challenge_to_clear(monkeypatch):
 def test_chromium_clicks_turnstile_checkbox(monkeypatch):
     from scripts.chromium_check import ChromiumSession
     monkeypatch.setenv("ANI_CHROMIUM_CHALLENGE_SECONDS", "5")
-    checkbox = Mock()
-    checkbox.count.return_value = 1
-    frame = Mock(url="https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/123")
-    frame.locator.return_value = checkbox
     challenge = {"status_code": 403, "headers": {"cf-mitigated": "challenge"}, "text": ""}
     verified = {"status_code": 200, "headers": {}, "text": "ok"}
-    page = FakePage(fetch_results=[dict(challenge), verified])
-    page.frames = [frame]
+    page = FakePage(fetch_results=[dict(challenge), verified],
+                    box={"x": 272, "y": 304, "width": 300, "height": 65})
     with ChromiumSession(page, "https://anime3rb.com") as client:
         assert client.get("https://anime3rb.com/titles").status_code == 200
-    checkbox.first.click.assert_called_once()
+    assert page.mouse.clicks == [(289.0, 334.0)]
+
+
+def test_chromium_clears_homepage_challenge_before_requests(monkeypatch):
+    from scripts.chromium_check import ChromiumSession
+    monkeypatch.setenv("ANI_CHROMIUM_CHALLENGE_SECONDS", "5")
+    page = FakePage(fetch_results=[{"status_code": 200, "headers": {}, "text": "ok"}],
+                    box={"x": 272, "y": 304, "width": 300, "height": 65})
+    page.goto_response = Mock(status=403, headers={"cf-mitigated": "challenge"})
+    page.titles = ["Just a moment...", "Just a moment...", "Anime3rb"]
+    with ChromiumSession(page, "https://anime3rb.com") as client:
+        assert client.get("https://anime3rb.com/titles").status_code == 200
+    assert len(page.mouse.clicks) >= 1
+    assert page.wait_calls >= 3
+    assert page.fetch_calls[0]["url"] == "https://anime3rb.com/titles"
 
 
 def test_chromium_direct_comparison_keeps_other_providers_on_warp(monkeypatch):

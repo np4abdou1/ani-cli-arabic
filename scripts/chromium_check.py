@@ -149,14 +149,46 @@ class ChromiumSession(BrowserSession):
         self._open = True
         try:
             response = self.page.goto(self.origin + "/", wait_until="domcontentloaded", timeout=30000)
-            if os.getenv("ANI_CHROMIUM_DEBUG") == "1":
-                status = getattr(response, "status", None)
-                headers = getattr(response, "headers", None)
-                headers = headers if isinstance(headers, dict) else {}
-                print(f"Chromium {self.origin} open status={status} "
-                      f"mitigated={headers.get('cf-mitigated')!r} title={self._title()!r}", flush=True)
         except Exception as exc:
             print(f"Chromium {self.origin} open failed ({type(exc).__name__})", flush=True)
+            return
+        headers = getattr(response, "headers", None)
+        headers = headers if isinstance(headers, dict) else {}
+        if os.getenv("ANI_CHROMIUM_DEBUG") == "1":
+            print(f"Chromium {self.origin} open status={getattr(response, 'status', None)} "
+                  f"mitigated={headers.get('cf-mitigated')!r} title={self._title()!r}", flush=True)
+        if str(headers.get("cf-mitigated", "")).lower() == "challenge":
+            self._wait_for_page_clearance()
+
+    def _page_is_challenge(self):
+        try:
+            if "just a moment" in (self.page.title() or "").lower():
+                return True
+        except Exception:
+            return True
+        try:
+            html = self.page.content() or ""
+        except Exception:
+            return True
+        return "_cf_chl_opt" in html or "/cdn-cgi/challenge-platform/" in html
+
+    def _wait_for_page_clearance(self):
+        deadline = time.monotonic() + self.challenge_seconds
+        last_click = 0.0
+        debug = os.getenv("ANI_CHROMIUM_DEBUG") == "1"
+        while self._page_is_challenge() and time.monotonic() < deadline:
+            clicked = False
+            if time.monotonic() - last_click >= 4:
+                clicked = self._click_turnstile()
+                if clicked:
+                    last_click = time.monotonic()
+            if debug:
+                print(f"Chromium {self.origin} clearance clicked={clicked} title={self._title()!r} "
+                      f"frames={self._frame_hosts()}", flush=True)
+            self.page.wait_for_timeout(1500)
+        if debug:
+            print(f"Chromium {self.origin} clearance settled={not self._page_is_challenge()} "
+                  f"title={self._title()!r}", flush=True)
 
     def _fetch(self, method, url, kwargs):
         headers = {k: v for k, v in (kwargs.get("headers") or {}).items()
@@ -251,29 +283,28 @@ class ChromiumSession(BrowserSession):
             pass
 
     def _click_turnstile(self):
+        """Click the Turnstile checkbox inside the challenge iframe."""
         try:
-            frames = list(self.page.frames)
+            frame = self.page.locator('iframe[src*="challenges.cloudflare.com"]').first
+            if not frame.count():
+                return False
+            box = frame.bounding_box()
         except Exception:
             return False
-        for frame in frames:
-            try:
-                if "challenges.cloudflare.com" not in (frame.url or ""):
-                    continue
-            except Exception:
-                continue
-            try:
-                box = frame.locator('input[type="checkbox"]')
-                if box.count():
-                    box.first.click(timeout=1500)
-                    return True
-            except Exception:
-                pass
-            try:
-                frame.locator("body").click(position={"x": 30, "y": 32}, timeout=1500)
-                return True
-            except Exception:
-                continue
-        return False
+        if not box:
+            return False
+        x = box["x"] + min(17.0, box["width"] / 2)
+        y = box["y"] + min(30.0, box["height"] / 2)
+        try:
+            mouse = self.page.mouse
+            mouse.move(x - 40, y + 12, steps=10)
+            self.page.wait_for_timeout(250)
+            mouse.move(x, y, steps=6)
+            self.page.wait_for_timeout(150)
+            mouse.click(x, y)
+            return True
+        except Exception:
+            return False
 
 
 def _diagnostic(response):
