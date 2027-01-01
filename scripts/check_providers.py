@@ -97,7 +97,8 @@ def _check_provider(config, previous, stack):
     result["route"] = "WARP" if (browser or pid.startswith("stardima")) and os.environ.get("ANI_HEALTH_PROXY") else "direct"
     result["transport"] = "curl_cffi Chrome" if browser else "provider default"
 
-    def finish(status, message):
+    def finish(status, message, reason=None):
+        result["reason"] = reason or status
         now = datetime.now(timezone.utc)
         days, ratio = history(previous, status, now)
         result.update(checked_at=now.isoformat(), status=status, status_label=status.title(), message=message,
@@ -131,9 +132,11 @@ def _check_provider(config, previous, stack):
                 break
             if error == "Cloudflare challenge":
                 result["is_runner_challenge"] = True
-                return finish("blocked", "Cloudflare challenged the search request. Playback untested.")
-            if error in ("HTTP 401", "HTTP 403", "HTTP 429"):
-                return finish("blocked", f"Search denied ({error}). Playback untested.")
+                return finish("blocked", "Cloudflare challenged the search request. Playback untested.", "challenge")
+            if error == "HTTP 429":
+                return finish("blocked", "Search rate limited (HTTP 429). Playback untested.", "rate_limited")
+            if error in ("HTTP 401", "HTTP 403"):
+                return finish("blocked", f"Search denied ({error}). Playback untested.", "search_denied")
         if not title:
             if any(a["count"] for a in result["search_attempts"]):
                 return finish("degraded", "Neither sample returned a unique exact match.")
@@ -170,15 +173,20 @@ def _check_provider(config, previous, stack):
             result["verified_count"] += int(state == "verified")
         count = result["verified_count"]
         result.update(cdn_latency_ms=elapsed(t), stream_verified=count > 0)
-        if count == 0 and all(c["result"] in ("HTTP 403", "HTTP 429") for c in result["checks"]):
-            return finish("blocked", "Media requests denied from this runner.")
-        if count == 0 and all(c["result"] in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "SSLError", "Timeout", "ProxyError")
+        if count == 0 and any(c["result"] == "HTTP 429" for c in result["checks"]):
+            return finish("blocked", "Media rate limited (HTTP 429).", "rate_limited")
+        if count == 0 and any(c["result"] in ("HTTP 401", "HTTP 403") for c in result["checks"]):
+            return finish("blocked", "Media requests denied from this runner.", "media_denied")
+        if count == 0 and any(c["result"] in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "SSLError", "Timeout", "ProxyError")
                               for c in result["checks"]):
-            return finish("unknown", "The checker could not reach the media server.")
-        if count == 0 and previous.get("status") in ("degraded", "outage") and previous.get("checks") and previous.get("verified_count") == 0:
-            return finish("outage", "No verified media in consecutive checks.")
+            return finish("unknown", "The checker could not reach the media server.", "transport")
+        if count == 0 and any(c["result"] in ("invalid URL", "empty playlist", "unrecognized media", "playlist depth exceeded")
+                              for c in result["checks"]):
+            return finish("degraded", "The sample returned invalid media.", "invalid_media")
+        if count == 0 and previous.get("reason") == "media_unavailable" and previous.get("status") in ("degraded", "outage") and previous.get("checks") and previous.get("verified_count") == 0:
+            return finish("outage", "No verified media in consecutive checks.", "media_unavailable")
         return finish("operational" if count == len(options) else "degraded",
-                      f"{count}/{len(options)} media options verified.")
+                      f"{count}/{len(options)} media options verified.", "media_unavailable" if not count else None)
     except Exception as exc:
         return finish("unknown", f"Check incomplete ({type(exc).__name__}).")
 
@@ -196,6 +204,10 @@ def main():
         r = check_provider(config, old.get(config["id"], {}))
         print(r["id"], r["route"], r["status"], r["message"], flush=True)
         results.append(r)
+        if os.getenv("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
+                summary.write(f"- **{r['id']}** {r['status']} ({r['reason']}) · "
+                              f"{r['verified_count']}/{r['servers_count']} verified · {r['route']}\n")
     states = {r["status"] for r in results}
     status = ("operational" if states == {"operational"} else
               "major_outage" if "outage" in states else

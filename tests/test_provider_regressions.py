@@ -173,3 +173,17 @@ def test_chromium_direct_comparison_keeps_other_providers_on_warp(monkeypatch):
             assert "ANI_HEALTH_PROXY" not in os.environ
     with health.provider_network("hianime"):
         assert os.environ["ANI_HEALTH_PROXY"] == proxy
+
+
+@pytest.mark.parametrize("error,reason", [
+    ("HTTP 429", "rate_limited"), ("HTTP 403", "search_denied"), ("Cloudflare challenge", "challenge")
+])
+def test_denial_category_is_inconclusive(monkeypatch, error, reason):
+    provider = Mock()
+    provider.api.search_error = error
+    provider.search_anime.return_value = []
+    monkeypatch.setattr(ProviderManager, "get_provider", lambda pid: provider)
+    result = health.check_provider(health.PROVIDERS_TO_TEST[0], {})
+    assert result["reason"] == reason
+    assert result["uptime_30d_pct"] is None
+    assert not result["stream_verified"]

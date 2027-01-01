@@ -44,8 +44,14 @@ class HiAnimeProvider(BaseAnimeProvider):
 
     def _get(self, url: str) -> Optional[requests.Response]:
         try:
-            return self.session.get(url, timeout=10)
+            response = self.session.get(url, timeout=10)
+            self.search_error = check_transport.denial(response)
+            if response.status_code >= 400 or self.search_error:
+                self.search_error = self.search_error or f"HTTP {response.status_code}"
+                return None
+            return response
         except Exception as e:
+            self.search_error = type(e).__name__
             logger.error("HIANIME", f"Request failed: {e}")
             return None
 
