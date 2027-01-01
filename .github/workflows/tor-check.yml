@@ -20,7 +20,7 @@ jobs:
         run: |
           brew install tor
           mkdir -p "$RUNNER_TEMP/tor-data"
-          (tor --DataDirectory "$RUNNER_TEMP/tor-data" --SocksPort 9050 --Log "notice file $RUNNER_TEMP/tor.log" &)
+          (tor --DataDirectory "$RUNNER_TEMP/tor-data" --SocksPort 9050 --ControlPort 9051 --CookieAuthentication 0 --Log "notice file $RUNNER_TEMP/tor.log" &)
           for i in $(seq 1 90); do
             if curl -s --max-time 5 --socks5-hostname 127.0.0.1:9050 https://www.cloudflare.com/cdn-cgi/trace | grep -q '^ip='; then echo "tor ready"; break; fi
             sleep 1
@@ -33,11 +33,21 @@ jobs:
           PYTHONUTF8: '1'
         run: |
           python - <<'PY'
+          import socket, time
           from scripts import check_providers as h
+          def newnym():
+              s = socket.create_connection(("127.0.0.1", 9051), 5)
+              s.sendall(b"AUTHENTICATE\r\nSIGNAL NEWNYM\r\nQUIT\r\n")
+              data = s.recv(200)
+              s.close()
+              time.sleep(4)
+              return data.decode(errors="replace").replace("\r\n", "|")
           cfg = next(c for c in h.PROVIDERS_TO_TEST if c["id"] == "anime_slayer")
-          r = h.check_provider(cfg, {})
-          print("TORCHECK", r["status"], r["reason"], r["message"], r["verified_count"], r["servers_count"], flush=True)
-          print("TORCHECK qualities", r["qualities"], flush=True)
-          print("TORCHECK checks", r["checks"], flush=True)
-          print("TORCHECK attempts", r["search_attempts"], flush=True)
+          for i in range(1, 6):
+              t = time.monotonic()
+              r = h.check_provider(cfg, {})
+              print(f"TORCHECK attempt={i} secs={time.monotonic()-t:.1f}", r["status"], r["reason"], r["message"], r["verified_count"], r["servers_count"], r["checks"], flush=True)
+              if r["status"] == "operational":
+                  break
+              print("NEWNYM", newnym(), flush=True)
           PY
