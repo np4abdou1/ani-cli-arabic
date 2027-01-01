@@ -1,0 +1,28 @@
+name: Runner Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Probe provider reachability
+        shell: bash
+        run: |
+          echo "== ${{ matrix.os }}"
+          curl -s --max-time 15 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(loc|colo|warp)=' || true
+          for u in https://anime3rb.com/ https://anslayer.com/ https://anslayer.com/anime/public/animes/get-published-animes; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36" "$u" || true)
+            echo "$u -> $code"
+          done
+      - name: Probe installed browsers
+        shell: bash
+        run: |
+          echo "chrome: $(command -v google-chrome || command -v google-chrome-stable || true)"
+          ls -d "/Applications/Google Chrome.app" "/Applications/Chromium.app" 2>/dev/null || true
+          command -v xvfb-run || true
