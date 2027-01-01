@@ -210,7 +210,7 @@ class TestNativeDownloader:
 
             mock_resp = MagicMock()
             mock_resp.status_code = 206
-            mock_resp.headers = {"Content-Length": "11"}
+            mock_resp.headers = {"Content-Length": "11", "Content-Range": "bytes 11-21/22"}
             mock_resp.iter_content.return_value = [b"second_half"]
             mock_resp.__enter__.return_value = mock_resp
             mock_resp.__exit__.return_value = False
