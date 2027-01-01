@@ -52,7 +52,8 @@ def cleanup_temporary_files() -> None:
         if db_dir.exists():
             for tmp_file in db_dir.glob(".*.tmp"):
                 try:
-                    os.remove(tmp_file)
+                    if time.time() - tmp_file.stat().st_mtime > 3600:
+                        os.remove(tmp_file)
                 except OSError:
                     pass
     except Exception:
@@ -70,3 +71,66 @@ def cleanup_temporary_files() -> None:
                     pass
     except Exception:
         pass
+def provider_id(value):
+    from .providers.manager import ProviderManager
+
+    name = str(value or "").strip().casefold()
+    if not name:
+        return ""
+    for provider in ProviderManager.list_providers():
+        if name in (provider["name"].casefold(), provider["id"]):
+            return provider["id"]
+    return ProviderManager.canonical_id(name)
+
+
+def library_key(anime_id, provider):
+    return json.dumps([provider_id(provider), str(anime_id)], ensure_ascii=False)
+
+
+def load_library(path, legacy_paths, normalize, scalar_field):
+    source = path if path.exists() else next(iter(legacy_paths), None)
+    if source is None:
+        return {}
+    try:
+        raw = json.loads(source.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        raw = None
+
+    entries = {}
+    if isinstance(raw, list):
+        rows = ((item.get("anime_id") or item.get("id"), item)
+                for item in raw if isinstance(item, dict))
+    elif isinstance(raw, dict):
+        rows = raw.items()
+    else:
+        rows = ()
+
+    migrated = source != path or not isinstance(raw, dict)
+    for key, item in rows:
+        if isinstance(item, (str, int, float)):
+            item = {"title": str(key), scalar_field: str(item)}
+        if not isinstance(item, dict) or key is None:
+            migrated = True
+            continue
+        aid = str(item.get("anime_id", key))
+        provider = provider_id(item.get("provider"))
+        identity = library_key(aid, provider)
+        migrated |= identity != key
+        entries[identity] = dict(normalize(item), anime_id=aid, provider=provider)
+
+    if migrated:
+        if source == path:
+            backup = path.with_suffix(".pre-migration.json")
+            if not backup.exists():
+                atomic_write_bytes(backup, path.read_bytes())
+        if entries:
+            atomic_write_json(path, entries)
+    return entries
+
+
+def atomic_write_bytes(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(handle.name, path)
