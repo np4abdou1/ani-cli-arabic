@@ -4,7 +4,7 @@
   "status": "unknown",
   "status_headline": "Playback verified for 2 of 6 providers · Some checks inconclusive",
   "status_description": "One sample episode per provider.",
-  "last_updated": "2027-01-01T18:53:03.512486+00:00",
+  "last_updated": "2027-01-02T00:44:20.704658+00:00",
   "check_interval_seconds": 1800,
   "providers_count": 6,
   "providers": [
@@ -14,9 +14,9 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 21739,
-      "stream_latency_ms": 7244,
-      "cdn_latency_ms": 1219,
+      "search_latency_ms": 21578,
+      "stream_latency_ms": 8066,
+      "cdn_latency_ms": 1877,
       "results_count": 12,
       "servers_count": 3,
       "verified_count": 3,
@@ -57,14 +57,14 @@
       "reason": "operational",
       "last_observation": {
         "status": "operational",
-        "at": "2027-01-01T18:52:52.978647+00:00"
+        "at": "2027-01-02T00:44:09.538402+00:00"
       },
-      "checked_at": "2027-01-01T18:52:52.978647+00:00",
+      "checked_at": "2027-01-02T00:44:09.538402+00:00",
       "status": "operational",
       "status_label": "Operational",
       "message": "3/3 media options verified.",
       "diagnostic_note": "3/3 media options verified.",
-      "total_latency_ms": 30939,
+      "total_latency_ms": 32564,
       "history": [
         {
           "date": "2026-12-16",
@@ -218,10 +218,19 @@
           "unknown": 12,
           "uptime_pct": 100.0,
           "status": "operational"
+        },
+        {
+          "date": "2027-01-02",
+          "samples": 1,
+          "successes": 1,
+          "incidents": 0,
+          "unknown": 0,
+          "uptime_pct": 100.0,
+          "status": "operational"
         }
       ],
       "uptime_30d_pct": 100.0,
-      "last_success": "2027-01-01T18:52:52.978647+00:00"
+      "last_success": "2027-01-02T00:44:09.538402+00:00"
     },
     {
       "id": "anime_slayer",
@@ -229,7 +238,7 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 2907,
+      "search_latency_ms": 1764,
       "stream_latency_ms": 0,
       "cdn_latency_ms": 0,
       "results_count": 0,
@@ -257,12 +266,12 @@
         "status": "operational",
         "at": "2027-01-01T12:56:12.504174+00:00"
       },
-      "checked_at": "2027-01-01T18:52:56.753074+00:00",
+      "checked_at": "2027-01-02T00:44:12.283568+00:00",
       "status": "unknown",
       "status_label": "Verification unavailable",
       "message": "The monitoring request was denied (HTTP 403). Playback untested. This does not establish an outage.",
       "diagnostic_note": "The monitoring request was denied (HTTP 403). Playback untested. This does not establish an outage.",
-      "total_latency_ms": 2908,
+      "total_latency_ms": 1764,
       "history": [
         {
           "date": "2026-12-16",
@@ -416,6 +425,15 @@
           "unknown": 15,
           "uptime_pct": 100.0,
           "status": "operational"
+        },
+        {
+          "date": "2027-01-02",
+          "samples": 0,
+          "successes": 0,
+          "incidents": 0,
+          "unknown": 1,
+          "uptime_pct": null,
+          "status": "unknown"
         }
       ],
       "uptime_30d_pct": 100.0,
@@ -427,9 +445,9 @@
       "query": "naruto",
       "category": "Anime",
       "language": "Arabic sub",
-      "search_latency_ms": 1477,
-      "stream_latency_ms": 1472,
-      "cdn_latency_ms": 203,
+      "search_latency_ms": 1465,
+      "stream_latency_ms": 1467,
+      "cdn_latency_ms": 280,
       "results_count": 17,
       "servers_count": 1,
       "verified_count": 1,
@@ -460,14 +478,14 @@
       "reason": "operational",
       "last_observation": {
         "status": "operational",
-        "at": "2027-01-01T18:53:00.951691+00:00"
+        "at": "2027-01-02T00:44:16.426837+00:00"
       },
-      "checked_at": "2027-01-01T18:53:00.951691+00:00",
+      "checked_at": "2027-01-02T00:44:16.426837+00:00",
       "status": "operational",
       "status_label": "Operational",
       "message": "1/1 media options verified.",
       "diagnostic_note": "1/1 media options verified.",
-      "total_latency_ms": 3400,
+      "total_latency_ms": 3473,
       "history": [
         {
           "date": "2026-12-16",
@@ -621,10 +639,19 @@
           "unknown": 0,
           "uptime_pct": 100.0,
           "status": "operational"
+        },
+        {
+          "date": "2027-01-02",
+          "samples": 1,
+          "successes": 1,
+          "incidents": 0,
+          "unknown": 0,
+          "uptime_pct": 100.0,
+          "status": "operational"
         }
       ],
       "uptime_30d_pct": 100.0,
-      "last_success": "2027-01-01T18:53:00.951691+00:00"
+      "last_success": "2027-01-02T00:44:16.426837+00:00"
     },
     {
       "id": "hianime",
@@ -632,8 +659,8 @@
       "query": "naruto",
       "category": "Anime",
       "language": "English",
-      "search_latency_ms": 483,
-      "stream_latency_ms": 718,
+      "search_latency_ms": 1004,
+      "stream_latency_ms": 1415,
       "cdn_latency_ms": 58,
       "results_count": 28,
       "servers_count": 1,
@@ -667,12 +694,12 @@
         "status": "operational",
         "at": "2027-01-01T13:40:57.525036+00:00"
       },
-      "checked_at": "2027-01-01T18:53:02.557777+00:00",
+      "checked_at": "2027-01-02T00:44:19.364701+00:00",
       "status": "unknown",
       "status_label": "Verification unavailable",
       "message": "The checker verified 0/1 media options. It could not confirm the remaining results. This does not establish an outage.",
       "diagnostic_note": "The checker verified 0/1 media options. It could not confirm the remaining results. This does not establish an outage.",
-      "total_latency_ms": 1604,
+      "total_latency_ms": 2929,
       "history": [
         {
           "date": "2026-12-16",
@@ -826,6 +853,15 @@
           "unknown": 7,
           "uptime_pct": 100.0,
           "status": "operational"
+        },
+        {
+          "date": "2027-01-02",
+          "samples": 0,
+          "successes": 0,
+          "incidents": 0,
+          "unknown": 1,
+          "uptime_pct": null,
+          "status": "unknown"
         }
       ],
       "uptime_30d_pct": 100.0,
@@ -837,7 +873,7 @@
       "query": "one piece",
       "category": "Anime",
       "language": "Arabic dub",
-      "search_latency_ms": 513,
+      "search_latency_ms": 705,
       "stream_latency_ms": 0,
       "cdn_latency_ms": 0,
       "results_count": 0,
@@ -870,12 +906,12 @@
         "status": "operational",
         "at": "2027-01-01T13:41:06.550865+00:00"
       },
-      "checked_at": "2027-01-01T18:53:03.071801+00:00",
+      "checked_at": "2027-01-02T00:44:20.076677+00:00",
       "status": "unknown",
       "status_label": "Verification unavailable",
       "message": "Search inconclusive (provider setup failed). Playback untested. This does not establish an outage.",
       "diagnostic_note": "Search inconclusive (provider setup failed). Playback untested. This does not establish an outage.",
-      "total_latency_ms": 513,
+      "total_latency_ms": 705,
       "history": [
         {
           "date": "2026-12-16",
@@ -1029,6 +1065,15 @@
           "unknown": 8,
           "uptime_pct": 75.0,
           "status": "degraded"
+        },
+        {
+          "date": "2027-01-02",
+          "samples": 0,
+          "successes": 0,
+          "incidents": 0,
+          "unknown": 1,
+          "uptime_pct": null,
+          "status": "unknown"
         }
       ],
       "uptime_30d_pct": 90.67,
@@ -1040,7 +1085,7 @@
       "query": "looney tunes cartoons",
       "category": "Kids",
       "language": "Arabic dub",
-      "search_latency_ms": 440,
+      "search_latency_ms": 616,
       "stream_latency_ms": 0,
       "cdn_latency_ms": 0,
       "results_count": 0,
@@ -1073,12 +1118,12 @@
         "status": "operational",
         "at": "2026-12-31T07:27:17.320804+00:00"
       },
-      "checked_at": "2027-01-01T18:53:03.512102+00:00",
+      "checked_at": "2027-01-02T00:44:20.698384+00:00",
       "status": "unknown",
       "status_label": "Verification unavailable",
       "message": "Search inconclusive (provider setup failed). Playback untested. This does not establish an outage.",
       "diagnostic_note": "Search inconclusive (provider setup failed). Playback untested. This does not establish an outage.",
-      "total_latency_ms": 440,
+      "total_latency_ms": 616,
       "history": [
         {
           "date": "2026-12-16",
@@ -1232,6 +1277,15 @@
           "unknown": 14,
           "uptime_pct": 0.0,
           "status": "degraded"
+        },
+        {
+          "date": "2027-01-02",
+          "samples": 0,
+          "successes": 0,
+          "incidents": 0,
+          "unknown": 1,
+          "uptime_pct": null,
+          "status": "unknown"
         }
       ],
       "uptime_30d_pct": 92.75,
